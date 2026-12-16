@@ -185,6 +185,7 @@ contains
         type(vec3_t), intent(in) :: vector
         type(vec3_t) :: res
 
+        !! implies that vector is non-zero
         res = vector / vector%length()
     end function
 end module
