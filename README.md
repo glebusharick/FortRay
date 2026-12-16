@@ -1,6 +1,6 @@
 # FortRay: Ray Tracer in Modern Fortran
 
-A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, based on Peter Shirley's *Ray Tracing* book series:
+A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, based on Peter Shirley's ***Ray Tracing*** book series:
 
 * [In One Weekend](https://raytracing.github.io/books/RayTracingInOneWeekend.html)
 * [The Next Week](https://raytracing.github.io/books/RayTracingTheNextWeek.html)
@@ -16,3 +16,4 @@ fpm run
 ```
 
 The program writes the rendered image to `image.ppm` in the current directory.
+To open .ppm files I used [qView](https://interversehq.com/qview/), to convert to .png - [ImageMagick](https://imagemagick.org/#gsc.tab=0).
