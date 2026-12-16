@@ -1,0 +1,34 @@
+name        = "FortRay"
+version     = "0.1.0"
+license     = "MIT"
+author      = "Gleb Chesnokov"
+
+[[executable]]
+name       = "raytracer"
+
+[build]
+auto-tests       = false    # no tests folder
+auto-examples    = false    # no examples folder
+
+[fortran]
+implicit-typing   = false
+implicit-external = false
+source-form       = "free"
+
+[install]
+library = false
+
+[features]
+# optimized build: -ffat-lto-objects is necessary for final lto with compiled static library
+fast.gfortran.flags           = "-O2 -flto -ffat-lto-objects"
+fast.gfortran.link-time-flags = "-flto"
+
+# debug build: useful warnings and checks
+dev.gfortran.flags = """\
+  -O0 -g -fbacktrace -std=f2018 \
+  -Wall -Wextra -Wpedantic -Wimplicit-procedure -Wuse-without-only\
+  -fcheck=all -ffpe-trap=invalid,zero,overflow -finit-real=snan"""
+
+[profiles]
+default = ["fast"]   # fpm (build|run)
+dev     = ["dev"]    # fpm (build|run) --profile dev

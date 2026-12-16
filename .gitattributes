@@ -1,0 +1,10 @@
+*      text=auto
+
+*.f    text diff=fortran
+*.for  text diff=fortran
+*.f90  text diff=fortran
+*.f95  text diff=fortran
+*.f03  text diff=fortran
+*.f08  text diff=fortran
+
+*.png  binary
