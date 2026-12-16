@@ -2,10 +2,10 @@ program main
     use, intrinsic :: iso_fortran_env, only: error_unit
     use, intrinsic :: iso_fortran_env, only: real64, int64
     use :: utils_mod, only: rk
-    use :: vec3_mod, only: vec3_t, vec3, unit_vector
-    use :: vec3_mod, only: operator(+), operator(-), operator(*), operator(/)
+    use :: vec3_mod,  only: vec3_t, vec3, unit_vector, dot
+    use :: vec3_mod,  only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod, only: write_color
-    use :: ray_mod, only: ray_t, ray
+    use :: ray_mod,   only: ray_t, ray
     implicit none
 
     integer :: out_unit
@@ -118,20 +118,65 @@ contains
         type(ray_t), intent(in) :: r
         type(vec3_t) :: ray_color
         type(vec3_t) :: unit_direction
+        type(vec3_t) :: sphere_center
+        real(rk)     :: sphere_radius
 
         real(rk)     :: alpha
-        type(vec3_t) :: color_top, color_bottom
+        type(vec3_t) :: color_top, color_bottom, color_sphere
+
+        ! sphere parameters
+        sphere_center = vec3(0.0_rk, 0.0_rk, -1.0_rk)    ! sphere center coincides with viewport center
+        sphere_radius = 0.5_rk
 
         ! gradient colors
         color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
         color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
+        color_sphere = vec3(1.0_rk, 0.0_rk, 0.0_rk)    ! red
+
+        if (hit_sphere(sphere_center, sphere_radius, r)) then
+            ray_color = color_sphere
+        else
+            ! if ray doesn't intersect sphere assign its pixel color
+            ! based on y-component (white-to-blue gradient)
+            unit_direction = unit_vector(r%direction())
+
+            ! normalization to [0, 1]
+            alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
+
+            ! linear iterpolation (linear blend or LERP) of colors
+            ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
+        end if
+    end function
+
+    ! checks if ray intersects sphere
+    function hit_sphere(center, radius, r) result(is_hit)
+        type(vec3_t), intent(in) :: center
+        real(rk),     intent(in) :: radius
+        type(ray_t),  intent(in) :: r
+        logical :: is_hit
+
+        type(vec3_t) :: co, dir
+        real(rk):: a, h, c, discriminant
+
+        ! to find t solve quadratic equation:
+        ! (x - xc)**2 + (y - yc)**2 + (z - zc)**2 == r**2
+        ! (R - C)**2 == r**2, R - ray vector, C - sphere center
+        ! (O + t * D - C)**2 == r**2
+        ! (t * D + (O - C))**2 == r**2
+        ! D**2 * t**2  + 2 * D * (O - C) * t + (O - C)**2 == r**2
+        ! a * t**2 + b * t + c == 0, where
+        ! a = D**2, b = 2 * D * (O - C), c = (O - C)**2 - r**2
+        ! b is even (h = b / 2), so simplified formula can be used
+        ! ray intersects sphere if discriminant is non-negative
+        co = r%origin() - center    ! (O - C)
+        dir = r%direction()         ! D
+
+        a = dir%length_squared()
+        h = dot(r%direction(), co)
+        c = co%length_squared() - radius**2
         
-        unit_direction = unit_vector(r%direction())
+        discriminant = h**2 - a * c
 
-        ! normalization to [0, 1]
-        alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
-
-        ! linear iterpolation (linear blend or LERP) of colors
-        ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
-    end function 
+        is_hit = discriminant >= 0
+    end function
 end program
