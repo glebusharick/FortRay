@@ -120,6 +120,8 @@ contains
         type(vec3_t) :: unit_direction
         type(vec3_t) :: sphere_center
         real(rk)     :: sphere_radius
+        real(rk)     :: t
+        type(vec3_t) :: normal
 
         real(rk)     :: alpha
         type(vec3_t) :: color_top, color_bottom, color_sphere
@@ -133,27 +135,28 @@ contains
         color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
         color_sphere = vec3(1.0_rk, 0.0_rk, 0.0_rk)    ! red
 
-        if (hit_sphere(sphere_center, sphere_radius, r)) then
-            ray_color = color_sphere
+        ! time of intersection
+        t = hit_sphere(sphere_center, sphere_radius, r)
+        if (t > 0.0_rk) then
+            normal = unit_vector(r%at(t) - sphere_center)
+            ! normalize normal
+            ray_color = 0.5_rk * (normal + vec3(1.0_rk, 1.0_rk, 1.0_rk))
         else
-            ! if ray doesn't intersect sphere assign its pixel color
-            ! based on y-component (white-to-blue gradient)
+            ! if ray doesn't intersect sphere color the pixel accotding to the background
             unit_direction = unit_vector(r%direction())
-
             ! normalization to [0, 1]
             alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
-
             ! linear iterpolation (linear blend or LERP) of colors
             ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
         end if
     end function
 
     ! checks if ray intersects sphere
-    function hit_sphere(center, radius, r) result(is_hit)
+    function hit_sphere(center, radius, r) result(t)
         type(vec3_t), intent(in) :: center
         real(rk),     intent(in) :: radius
         type(ray_t),  intent(in) :: r
-        logical :: is_hit
+        real(rk) :: t
 
         type(vec3_t) :: co, dir
         real(rk):: a, h, c, discriminant
@@ -177,6 +180,11 @@ contains
         
         discriminant = h**2 - a * c
 
-        is_hit = discriminant >= 0
+        if (discriminant < 0) then
+            t = -1.0_rk
+        else
+            ! take smaller time (first intersection)
+            t = (-h - sqrt(discriminant)) / a
+        end if
     end function
 end program
