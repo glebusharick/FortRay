@@ -2,6 +2,8 @@ program main
     use, intrinsic :: iso_fortran_env, only: error_unit
     use, intrinsic :: iso_fortran_env, only: real64, int64
     use :: utils_mod, only: rk
+    use :: vec3_mod,  only: color_t => vec3_t, color => vec3
+    use :: color_mod, only: write_color
     implicit none
 
     ! image settings
@@ -9,9 +11,8 @@ program main
     integer, parameter :: image_height = 256
 
     integer  :: i, j
-    integer  :: ir, ig, ib
-    real(rk) :: r, g, b
     integer  :: out_unit
+    type(color_t) :: pixel_color
 
     ! to measure rendering time
     integer(int64) :: start_tick, end_tick, rate
@@ -37,15 +38,11 @@ program main
             achar(13) // 'Rendering progress: ', j * 100 / image_height, '%'    ! achar(13) = '\r'
         
         do i = 1, image_width
-            ! calculate RGB values in range [0..255]
-            r = real(i, rk) / image_width
-            g = real(j, rk) / image_height
-            b = 0.0_rk
-            ir = int(255.999_rk * r)
-            ig = int(255.999_rk * g)
-            ib = int(255.999_rk * b)
-            ! write pixel
-            write(out_unit, '(i3,1x,i3,1x,i3)') ir, ig, ib
+            ! write out pixel color
+            pixel_color = color(real(i, rk) / image_width,  &
+                                real(j, rk) / image_height, &
+                                0.0_rk)
+            call write_color(pixel_color, out_unit)
         end do
     end do
 

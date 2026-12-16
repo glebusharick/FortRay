@@ -1,0 +1,190 @@
+module vec3_mod
+    use :: utils_mod, only: rk
+    implicit none
+    private
+
+    public :: vec3_t, vec3
+    public :: operator(+), operator(-), operator(*), operator(/)
+    public :: dot, cross, unit_vector
+
+    ! vector in 3D
+    type :: vec3_t
+        private
+        real(rk), dimension(3) :: e = 0.0_rk
+    contains
+        private
+        procedure, public :: x, y, z
+        procedure, public :: length
+        procedure, public :: length_squared
+    end type
+
+    ! vec3_t constructor
+    interface vec3
+        module procedure :: vec_from_array
+        module procedure :: vec_from_reals
+    end interface
+
+    ! operator overloadings
+
+    interface operator(+)
+        module procedure :: vec_add_vec
+    end interface
+
+    interface operator(-)
+        module procedure :: vec_sub_vec
+        module procedure :: vec_neg
+    end interface
+
+    interface operator(*)
+        module procedure :: vec_mul_vec
+        module procedure :: vec_mul_real, real_mul_vec
+    end interface
+
+    interface operator(/)
+        module procedure :: vec_div_real
+    end interface
+
+contains
+
+    ! vec3_t constructors
+
+    pure function vec_from_array(q) result(res)
+        real(rk), dimension(3), intent(in) :: q
+        type(vec3_t) :: res
+
+        res%e = q
+    end function
+
+
+    pure function vec_from_reals(ex, ey, ez) result(res)
+        real(rk), intent(in) :: ex, ey, ez
+        type(vec3_t) :: res
+
+        res%e = [ex, ey, ez]
+    end function
+
+
+    ! vec3_t-bound procedures
+
+    pure real(rk) function x(self)
+        class(vec3_t), intent(in) :: self
+
+        x = self%e(1)
+    end function
+
+
+    pure real(rk) function y(self)
+        class(vec3_t), intent(in) :: self
+
+        y = self%e(2)
+    end function
+
+
+    pure real(rk) function z(self)
+        class(vec3_t), intent(in) :: self
+
+        z = self%e(3)
+    end function
+
+
+    pure real(rk) function length(self)
+        class(vec3_t), intent(in) :: self
+
+        !TODO compare with sqrt(self%length_squared())
+        length = norm2(self%e)
+    end function
+
+
+    pure real(rk) function length_squared(self)
+        class(vec3_t), intent(in) :: self
+
+        length_squared = dot_product(self%e, self%e)
+    end function
+
+
+    ! vector utility functions
+
+    pure function vec_add_vec(vector1, vector2) result(res)
+        type(vec3_t), intent(in) :: vector1, vector2
+        type(vec3_t) :: res
+
+        res%e = vector1%e + vector2%e
+    end function
+
+
+    pure function vec_sub_vec(vector1, vector2) result(res)
+        type(vec3_t), intent(in) :: vector1, vector2
+        type(vec3_t) :: res
+
+        res%e = vector1%e - vector2%e
+    end function
+
+
+    pure function vec_neg(vector) result(res)
+        type(vec3_t), intent(in) :: vector
+        type(vec3_t) :: res
+
+        res%e = -vector%e
+    end function
+
+
+    ! component-wise multiplication 
+    pure function vec_mul_vec(vector1, vector2) result(res)
+        type(vec3_t), intent(in) :: vector1, vector2
+        type(vec3_t) :: res
+
+        res%e = vector1%e * vector2%e
+    end function
+
+
+    pure function vec_mul_real(vector, scalar) result(res)
+        type(vec3_t), intent(in) :: vector
+        real(rk), intent(in) :: scalar
+        type(vec3_t) :: res
+
+        res%e = scalar * vector%e
+    end function
+
+
+    pure function real_mul_vec(scalar, vector) result(res)
+        type(vec3_t), intent(in) :: vector
+        real(rk), intent(in) :: scalar
+        type(vec3_t) :: res
+
+        res%e = scalar * vector%e
+    end function
+
+
+    pure function vec_div_real(vector, scalar) result(res)
+        type(vec3_t), intent(in) :: vector
+        real(rk), intent(in) :: scalar
+        type(vec3_t) :: res
+
+        res%e = vector%e / scalar
+    end function
+
+
+    pure real(rk) function dot(vector1, vector2) result(res)
+        type(vec3_t), intent(in) :: vector1, vector2
+
+        res = dot_product(vector1%e, vector2%e)
+    end function
+
+
+    pure function cross(vector1, vector2) result(res)
+        type(vec3_t), intent(in) :: vector1, vector2
+        type(vec3_t) :: res
+
+        res%e = [vector1%e(2)*vector2%e(3) - vector1%e(3)*vector2%e(2), &
+                 vector1%e(3)*vector2%e(1) - vector1%e(1)*vector2%e(3), &
+                 vector1%e(1)*vector2%e(2) - vector1%e(2)*vector2%e(1) ]
+    end function
+
+
+    pure function unit_vector(vector) result(res)
+        type(vec3_t), intent(in) :: vector
+        type(vec3_t) :: res
+
+        res = vector / vector%length()
+    end function
+end module
