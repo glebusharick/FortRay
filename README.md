@@ -16,4 +16,10 @@ fpm run
 ```
 
 The program writes the rendered image to `image.ppm` in the current directory.
-To open .ppm files I used [qView](https://interversehq.com/qview/), to convert to .png - [ImageMagick](https://imagemagick.org/#gsc.tab=0).
+To open .ppm files I used [qView](https://interversehq.com/qview/), to convert to .png - [ImageMagick](https://imagemagick.org/).
+
+## Notes
+
+### In One Weekend
+
+* Fortran has no type aliases, so `vec3_t` type was used instead of both `point3` and `color`.
