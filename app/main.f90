@@ -8,6 +8,7 @@ program main
     use :: camera_mod,        only: camera_t
     implicit none
 
+    ! output image file
     character(*), parameter :: filename = 'image.ppm'
 
     ! to measure rendering time

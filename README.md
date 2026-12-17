@@ -1,6 +1,6 @@
 # FortRay: Ray Tracer in Modern Fortran
 
-A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, based on Peter Shirley's ***Ray Tracing*** book series:
+A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, following Peter Shirley's ***Ray Tracing*** book series:
 
 * [In One Weekend](https://raytracing.github.io/books/RayTracingInOneWeekend.html)
 * [The Next Week](https://raytracing.github.io/books/RayTracingTheNextWeek.html)
@@ -11,15 +11,42 @@ A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, based 
 Building the project requires **gfortran** (13.3.0 or newer) and **fpm** ([Fortran Package Manager](https://fpm.fortran-lang.org/), 0.13 or newer):
 
 ```bash
-fpm build
+export OMP_NUM_THREADS=8    # adjust to your machine or skip
 fpm run
 ```
 
 The program writes the rendered image to `image.ppm` in the current directory.
-To open .ppm files I used [qView](https://interversehq.com/qview/), to convert to .png - [ImageMagick](https://imagemagick.org/).
+To open .ppm files I used [qView](https://interversehq.com/qview/), to convert to .png - [ImageMagick](https://imagemagick.org/)
 
 ## Notes
 
 ### In One Weekend
 
-* Fortran has no type aliases, so `vec3_t` type was used instead of both `point3` and `color`.
+* Fortran has no type aliases, so `vec3_t` type was used instead of both `point3` and `color` class aliases
+* Fortran doesn't support arrays of pointers, so a common trick of wrapping a class(*) pointer (or a polymorphic object) in a helper type was used
+
+```fortran
+type :: hittable_item_t
+    class(hittable_t), allocatable :: obj
+end type
+
+type :: hittable_list_t
+    type(hittable_item_t), dimension(:), allocatable :: objects
+end type
+```
+
+* For gamma correction a value of `2.2` (instead of `2` in the book) was used as [the most common](https://en.wikipedia.org/wiki/Gamma_correction) in displays
+
+* Rendering was parallelized with OpenMP. Pixel colors were stored in a framebuffer and written to the file once rendering was done
+
+```fortran
+!$omp parallel default(none) shared(self, world) private(j)
+do j = 1, self%image_height
+    !$omp do schedule(dynamic)
+    do i = 1, self%image_width
+        ...
+    end do
+    !$omp end do
+end do
+!$omp end parallel
+```
