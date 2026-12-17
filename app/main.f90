@@ -8,6 +8,8 @@ program main
     use :: camera_mod,        only: camera_t
     implicit none
 
+    character(*), parameter :: filename = 'image.ppm'
+
     ! to measure rendering time
     integer(int64) :: start_tick, end_tick, rate
     real(real64)   :: rendering_time
@@ -28,8 +30,7 @@ program main
     cam%samples_per_pixel = 100
     cam%max_depth = 50
 
-    ! output file
-    open(newunit=cam%unit, file='image.ppm', status='replace', action='write')
+
 
     ! render
     call system_clock(start_tick, count_rate=rate)
@@ -40,5 +41,9 @@ program main
     rendering_time = real(end_tick - start_tick, real64) / real(rate, real64)
     write(error_unit, '(a,f10.3,a)') 'Rendering time: ', rendering_time, ' s'
 
+    ! output file
+    open(newunit=cam%unit, file=filename, status='replace', action='write')
+    call cam%save_image()
+    write(error_unit, '(a)') 'Image saved to ' // filename
     close(cam%unit)
 end program

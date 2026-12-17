@@ -34,6 +34,7 @@ module camera_mod
         procedure, public :: render     => camera_render
         procedure         :: initialize => camera_initialize
         procedure         :: get_ray    => camera_get_ray
+        procedure, public :: save_image => camera_save_image
     end type
 
 contains
@@ -87,15 +88,7 @@ contains
 
         ! initialize camera
         call self%initialize()
-
-
-        ! PPM image generation
-
-        ! header of PPM format
-        write(self%unit, '(a)') 'P3'
-        write(self%unit, '(i0,1x,i0)') self%image_width, self%image_height
-        write(self%unit, '(a)') '255' ! color range [0..255]
-        
+       
         ! rendering
         !$omp parallel default(none) shared(self, world) private(j)
         do j = 1, self%image_height
@@ -128,13 +121,6 @@ contains
         end do
         !$omp end parallel
 
-        ! write image
-        do j = 1, self%image_height
-            do i = 1, self%image_width
-                call write_color(self%framebuffer(i,j), self%unit)
-            end do
-        end do
-
         ! update progress bar
         write(error_unit, '(a)') achar(13) // 'Rendering progress: done'
     end subroutine
@@ -160,6 +146,24 @@ contains
     end function
 
 
+    subroutine camera_save_image(self)
+        class(camera_t), intent(in) :: self
+        integer :: i, j
+
+        ! PPM image generation
+        ! header of PPM format
+        write(self%unit, '(a)') 'P3'
+        write(self%unit, '(i0,1x,i0)') self%image_width, self%image_height
+        write(self%unit, '(a)') '255' ! color range [0..255]
+        ! pixel data
+        do j = 1, self%image_height
+            do i = 1, self%image_width
+                call write_color(self%framebuffer(i,j), self%unit)
+            end do
+        end do
+    end subroutine
+
+
     ! returns a vector to a random point in the [-.5,-.5, 0]-[+.5,+.5, 0] unit square
     function sample_square()
         type(vec3_t) :: sample_square
@@ -168,11 +172,11 @@ contains
     end function
 
 
-    recursive function ray_color(r, depth, world) result(ray_colour)
+    recursive function ray_color(r, depth, world) result(res)
         type(ray_t), intent(in) :: r
         integer, intent(in) :: depth
         type(hittable_list_t), intent(in) :: world
-        type(vec3_t) :: ray_colour
+        type(vec3_t) :: res
         type(hit_record_t) :: rec
         type(vec3_t) :: unit_direction, direction
 
@@ -181,7 +185,7 @@ contains
 
         ! recursion base (never reached light)
         if (depth <= 0) then
-            ray_colour = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
+            res = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
             return
         end if
 
@@ -194,14 +198,14 @@ contains
             ! lambertian (cosine distribution) diffuse reflection
             direction = rec%normal + random_unit_vector()
             ! coefficient is essentially albedo (reflected/incident light)
-            ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
+            res = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
         else
             ! if ray doesn't intersect anything color the pixel according to the background
             unit_direction = unit_vector(r%direction())
             ! normalization to [0, 1]
             alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
             ! linear interpolation (linear blend or LERP) of colors
-            ray_colour = (1.0_rk - alpha) * color_bottom + alpha * color_top
+            res = (1.0_rk - alpha) * color_bottom + alpha * color_top
         end if
     end function
 end module
