@@ -1,7 +1,7 @@
 module camera_mod
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
     use :: utils_mod,         only: rk, infinity, random_double
-    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_on_hemisphere
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_unit_vector
     use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod,         only: write_color
     use :: ray_mod,           only: ray_t, ray
@@ -170,8 +170,8 @@ contains
         ! find if ray hits anything
         !! 0.001 to fix shadow acne, depends on scene scale
         if (world%hit(r, interval(0.001_rk, infinity), rec)) then
-            ! uniform diffuse reflection (any direction on a hemisphere)
-            direction = random_on_hemisphere(rec%normal)
+            ! lambertian (cosine distribution) diffuse reflection
+            direction = rec%normal + random_unit_vector()
             ! coefficient is essentially albedo (reflected/incident light)
             ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
         else
