@@ -1,0 +1,140 @@
+module camera_mod
+    use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
+    use :: utils_mod,         only: rk, infinity
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector
+    use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
+    use :: color_mod,         only: write_color
+    use :: ray_mod,           only: ray_t, ray
+    use :: interval_mod,      only: interval
+    use :: hittable_mod,      only: hit_record_t
+    use :: hittable_list_mod, only: hittable_list_t
+    implicit none
+    private
+
+    public :: camera_t
+
+    type :: camera_t
+        private
+        real(rk), public :: aspect_ratio = 16.0_rk / 9.0_rk
+        integer,  public :: image_width  = 400
+        integer,  public :: unit = output_unit
+        integer          :: image_height
+        type(vec3_t) :: center
+        ! position of upper left pixel
+        type(vec3_t) :: pixel00_loc
+        ! corresponding distances between pixels in horizontal (u) and vertical (v) directions
+        type(vec3_t) :: pixel_delta_u, pixel_delta_v
+    contains
+        private
+        procedure, public :: render
+        procedure         :: initialize
+    end type
+
+contains
+
+    subroutine initialize(self)
+        class(camera_t), intent(inout) :: self
+        real(rk) :: focal_length                ! -z coordinate of viewport center from origin
+        real(rk) :: viewport_height             ! height of the 'looking window'
+        real(rk) :: viewport_width
+        type(vec3_t) :: viewport_u, viewport_v   ! horizontal (u) and vertical (v) vectors
+        type(vec3_t) :: viewport_upper_left
+
+        self%image_height = max(nint(real(self%image_width, rk) / self%aspect_ratio), 1)
+
+        ! viewport settings
+
+        ! distance between camera and viewport center, viewport center is at (0, 0, -Lf), Lf - focal length
+        ! arbitrary chosen, scene is in negative z direction
+        focal_length    = 1.0_rk
+        viewport_height = 2.0_rk
+        viewport_width  = viewport_height * (real(self%image_width, rk) / real(self%image_height, rk))
+
+
+        !! camera and its frame settings
+        ! camera is at origin (0, 0, 0)
+        self%center = vec3(0.0_rk, 0.0_rk, 0.0_rk)
+
+        ! vectors across the horizontal (+x) and down the vertical (-y) viewport edges
+        viewport_u = vec3(viewport_width, 0.0_rk, 0.0_rk)
+        viewport_v = vec3(0.0_rk, -viewport_height, 0.0_rk)
+
+        ! horizontal and vertical delta vectors from pixel to pixel
+        self%pixel_delta_u = viewport_u / real(self%image_width, rk)
+        self%pixel_delta_v = viewport_v / real(self%image_height, rk)
+
+        ! location of the upper left corner and pixel
+        viewport_upper_left = self%center + vec3(0.0_rk, 0.0_rk, -focal_length) - 0.5_rk * (viewport_u + viewport_v)
+        self%pixel00_loc    = viewport_upper_left + 0.5_rk * (self%pixel_delta_u + self%pixel_delta_v)
+    end subroutine
+
+    subroutine render(self, world)
+        class(camera_t), intent(inout) :: self
+        type(hittable_list_t), intent(in) :: world
+        integer :: i, j    ! cycle counters
+
+        ! initialize camera
+        call self%initialize()
+
+
+        ! PPM image generation
+
+        ! header of PPM format
+        write(self%unit, '(a)') 'P3'
+        write(self%unit, '(i0,1x,i0)') self%image_width, self%image_height
+        write(self%unit, '(a)') '255' ! color range [0..255]
+        
+        ! rendering
+        do j = 1, self%image_height
+            do i = 1, self%image_width
+                block
+                    type(vec3_t) :: pixel_center
+                    type(vec3_t) :: ray_direction
+                    type(vec3_t) :: pixel_color
+
+                    ! calculate pixel color
+                    pixel_center = self%pixel00_loc + real(i - 1, rk) * self%pixel_delta_u &
+                                                    + real(j - 1, rk) * self%pixel_delta_v
+                    ray_direction = pixel_center - self%center
+                    pixel_color = ray_color(ray(self%center, ray_direction), world)
+                    
+                    ! write out pixel
+                    call write_color(pixel_color, self%unit)
+                end block
+            end do
+            ! progress bar, achar(13) = '\r'
+            write(error_unit, '(a,i3,a)', advance='no') &
+                achar(13) // 'Rendering progress: ', j * 100 / self%image_height, '%'
+        end do
+
+        ! update progress bar
+        write(error_unit, '(a)') achar(13) // 'Rendering progress: done'
+    end subroutine
+
+    function ray_color(r, wrld)
+        type(ray_t), intent(in) :: r
+        type(hittable_list_t), intent(in) :: wrld
+        type(vec3_t) :: ray_color
+        type(hit_record_t) :: rec
+        type(vec3_t) :: unit_direction
+
+        real(rk)     :: alpha
+        type(vec3_t) :: color_top, color_bottom
+
+        ! gradient colors
+        color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
+        color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
+        ! find if ray hits anything
+        if (wrld%hit(r, interval(0.0_rk, infinity), rec)) then
+            ! color according to the normal values, scaled to [0, 1]
+            ray_color = 0.5_rk * (rec%normal + vec3(1.0_rk, 1.0_rk, 1.0_rk))
+        else
+            ! if ray doesn't intersect anything color the pixel according to the background
+            unit_direction = unit_vector(r%direction())
+            ! normalization to [0, 1]
+            alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
+            ! linear interpolation (linear blend or LERP) of colors
+            ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
+        end if
+    end function
+end module
