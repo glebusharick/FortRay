@@ -1,11 +1,15 @@
 program main
     use, intrinsic :: iso_fortran_env, only: error_unit
     use, intrinsic :: iso_fortran_env, only: real64, int64
-    use :: utils_mod, only: rk
-    use :: vec3_mod,  only: vec3_t, vec3, unit_vector, dot
-    use :: vec3_mod,  only: operator(+), operator(-), operator(*), operator(/)
-    use :: color_mod, only: write_color
-    use :: ray_mod,   only: ray_t, ray
+    use :: utils_mod,         only: rk, infinity
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector
+    use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
+    use :: color_mod,         only: write_color
+    use :: ray_mod,           only: ray_t, ray
+    use :: interval_mod,      only: interval
+    use :: hittable_mod,      only: hit_record_t
+    use :: hittable_list_mod, only: hittable_list_t
+    use :: sphere_mod,        only: sphere
     implicit none
 
     integer :: out_unit
@@ -42,6 +46,9 @@ program main
     ! corresponding distances between pixels in horizontal (u) and vertical (v) directions
     type(vec3_t) :: pixel_delta_u, pixel_delta_v
 
+    ! scene
+    type(hittable_list_t) :: world
+
     ! cycle counters
     integer :: i, j
 
@@ -61,7 +68,13 @@ program main
 
     ! location of the upper left corner and pixel
     viewport_upper_left = camera_center + vec3(0.0_rk, 0.0_rk, -focal_length) - 0.5_rk * (viewport_u + viewport_v)
-    pixel00_loc = viewport_upper_left + 0.5_rk * (pixel_delta_u + pixel_delta_v)
+    pixel00_loc         = viewport_upper_left + 0.5_rk * (pixel_delta_u + pixel_delta_v)
+
+    !! scene set up
+    ! main sphere
+    call world%add(sphere(vec3(0.0_rk, 0.0_rk, -1.0_rk), 0.5_rk))
+    ! ground sphere
+    call world%add(sphere(vec3(0.0_rk, -100.5_rk, -1.0_rk), 100.0_rk))
 
 
     ! PPM image generation
@@ -86,7 +99,7 @@ program main
                 ! calculate pixel color
                 pixel_center = pixel00_loc + real(i - 1, rk) * pixel_delta_u + real(j - 1, rk) * pixel_delta_v
                 ray_direction = pixel_center - camera_center
-                pixel_color = ray_color(ray(camera_center, ray_direction))
+                pixel_color = ray_color(ray(camera_center, ray_direction), world)
 
                 ! write out pixel
                 call write_color(pixel_color, out_unit)
@@ -112,79 +125,30 @@ program main
 
 contains
 
-    ! function to calculate pixel color based on its y-component
-    ! to obtain vertical white/blue gradient
-    function ray_color(r)
+    function ray_color(r, wrld)
         type(ray_t), intent(in) :: r
+        type(hittable_list_t), intent(in) :: wrld
         type(vec3_t) :: ray_color
+        type(hit_record_t) :: rec
         type(vec3_t) :: unit_direction
-        type(vec3_t) :: sphere_center
-        real(rk)     :: sphere_radius
-        real(rk)     :: t
-        type(vec3_t) :: normal
 
         real(rk)     :: alpha
-        type(vec3_t) :: color_top, color_bottom, color_sphere
-
-        ! sphere parameters
-        sphere_center = vec3(0.0_rk, 0.0_rk, -1.0_rk)    ! sphere center coincides with viewport center
-        sphere_radius = 0.5_rk
+        type(vec3_t) :: color_top, color_bottom
 
         ! gradient colors
         color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
         color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
-        color_sphere = vec3(1.0_rk, 0.0_rk, 0.0_rk)    ! red
-
-        ! time of intersection
-        t = hit_sphere(sphere_center, sphere_radius, r)
-        if (t > 0.0_rk) then
-            normal = unit_vector(r%at(t) - sphere_center)
-            ! normalize normal
-            ray_color = 0.5_rk * (normal + vec3(1.0_rk, 1.0_rk, 1.0_rk))
+        ! find if ray hits anything
+        if (wrld%hit(r, interval(0.0_rk, infinity), rec)) then
+            ! color according to the normal values, scaled to [0, 1]
+            ray_color = 0.5_rk * (rec%normal + vec3(1.0_rk, 1.0_rk, 1.0_rk))
         else
-            ! if ray doesn't intersect sphere color the pixel accotding to the background
+            ! if ray doesn't intersect sphere color the pixel according to the background
             unit_direction = unit_vector(r%direction())
             ! normalization to [0, 1]
             alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
-            ! linear iterpolation (linear blend or LERP) of colors
+            ! linear interpolation (linear blend or LERP) of colors
             ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
-        end if
-    end function
-
-    ! checks if ray intersects sphere
-    function hit_sphere(center, radius, r) result(t)
-        type(vec3_t), intent(in) :: center
-        real(rk),     intent(in) :: radius
-        type(ray_t),  intent(in) :: r
-        real(rk) :: t
-
-        type(vec3_t) :: co, dir
-        real(rk):: a, h, c, discriminant
-
-        ! to find t solve quadratic equation:
-        ! (x - xc)**2 + (y - yc)**2 + (z - zc)**2 == r**2
-        ! (R - C)**2 == r**2, R - ray vector, C - sphere center
-        ! (O + t * D - C)**2 == r**2
-        ! (t * D + (O - C))**2 == r**2
-        ! D**2 * t**2  + 2 * D * (O - C) * t + (O - C)**2 == r**2
-        ! a * t**2 + b * t + c == 0, where
-        ! a = D**2, b = 2 * D * (O - C), c = (O - C)**2 - r**2
-        ! b is even (h = b / 2), so simplified formula can be used
-        ! ray intersects sphere if discriminant is non-negative
-        co = r%origin() - center    ! (O - C)
-        dir = r%direction()         ! D
-
-        a = dir%length_squared()
-        h = dot(r%direction(), co)
-        c = co%length_squared() - radius**2
-        
-        discriminant = h**2 - a * c
-
-        if (discriminant < 0) then
-            t = -1.0_rk
-        else
-            ! take smaller time (first intersection)
-            t = (-h - sqrt(discriminant)) / a
         end if
     end function
 end program

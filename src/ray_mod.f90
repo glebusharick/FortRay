@@ -32,6 +32,7 @@ contains
         res%dir  = dir
     end function
 
+
     pure function origin(self) result(res)
         class(ray_t), intent(in) :: self
         type(vec3_t) :: res
@@ -39,12 +40,14 @@ contains
         res = self%orig
     end function
 
+
     pure function direction(self) result(res)
         class(ray_t), intent(in) :: self
         type(vec3_t) :: res
 
         res = self%dir
     end function
+
 
     pure function at(self, t) result(res)
         class(ray_t), intent(in) :: self
