@@ -168,8 +168,9 @@ contains
         color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
         color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
         ! find if ray hits anything
-        if (world%hit(r, interval(0.0_rk, infinity), rec)) then
-            ! uniform diffuse reflection
+        !! 0.001 to fix shadow acne, depends on scene scale
+        if (world%hit(r, interval(0.001_rk, infinity), rec)) then
+            ! uniform diffuse reflection (any direction on a hemisphere)
             direction = random_on_hemisphere(rec%normal)
             ! coefficient is essentially albedo (reflected/incident light)
             ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
