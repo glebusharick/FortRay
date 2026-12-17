@@ -1,7 +1,7 @@
 module camera_mod
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
     use :: utils_mod,         only: rk, infinity, random_double
-    use :: vec3_mod,          only: vec3_t, vec3, unit_vector
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_on_hemisphere
     use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod,         only: write_color
     use :: ray_mod,           only: ray_t, ray
@@ -145,12 +145,12 @@ contains
     end function
 
 
-    function ray_color(r, wrld)
+    recursive function ray_color(r, world) result(ray_colour)
         type(ray_t), intent(in) :: r
-        type(hittable_list_t), intent(in) :: wrld
-        type(vec3_t) :: ray_color
+        type(hittable_list_t), intent(in) :: world
+        type(vec3_t) :: ray_colour
         type(hit_record_t) :: rec
-        type(vec3_t) :: unit_direction
+        type(vec3_t) :: unit_direction, direction
 
         real(rk)     :: alpha
         type(vec3_t) :: color_top, color_bottom
@@ -159,16 +159,18 @@ contains
         color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
         color_bottom = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! white
         ! find if ray hits anything
-        if (wrld%hit(r, interval(0.0_rk, infinity), rec)) then
-            ! color according to the normal values, scaled to [0, 1]
-            ray_color = 0.5_rk * (rec%normal + vec3(1.0_rk, 1.0_rk, 1.0_rk))
+        if (world%hit(r, interval(0.0_rk, infinity), rec)) then
+            ! uniform diffuse reflection
+            direction = random_on_hemisphere(rec%normal)
+            ! coefficient is essentially albedo (reflected/incident light)
+            ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), world)
         else
             ! if ray doesn't intersect anything color the pixel according to the background
             unit_direction = unit_vector(r%direction())
             ! normalization to [0, 1]
             alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
             ! linear interpolation (linear blend or LERP) of colors
-            ray_color = (1.0_rk - alpha) * color_bottom + alpha * color_top
+            ray_colour = (1.0_rk - alpha) * color_bottom + alpha * color_top
         end if
     end function
 end module

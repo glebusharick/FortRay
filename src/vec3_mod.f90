@@ -6,6 +6,7 @@ module vec3_mod
     public :: vec3_t, vec3
     public :: operator(+), operator(-), operator(*), operator(/)
     public :: dot, cross, unit_vector
+    public :: random_vector, random_unit_vector, random_on_hemisphere
 
     ! vector in 3D
     type :: vec3_t
@@ -187,5 +188,43 @@ contains
 
         !! implies that vector is non-zero
         res = vector / vector%length()
+    end function
+
+    function random_vector(dmin, dmax) result(vector)
+        real(rk), intent(in), optional :: dmin, dmax
+        type(vec3_t) :: vector
+
+        call random_number(vector%e)
+        if (present(dmin) .and. present(dmax)) then
+            vector%e = dmin + (dmax - dmin) * vector%e
+        end if
+    end function
+
+
+    function random_unit_vector() result(vector)
+        type(vec3_t) :: vector, p
+        real(rk) :: lensq
+
+        do
+            ! random vector from a center of a cube
+            p = random_vector(-1.0_rk, 1.0_rk)
+            lensq = p%length_squared()
+            ! take first vector which is inside unit sphere
+            ! and non-zero (lensq doesn't underflow)
+            if (lensq <= 1.0_rk .and. lensq > tiny(0.0_rk)) then
+                vector = p / sqrt(lensq)
+                return
+            end if
+        end do
+    end function
+
+
+    function random_on_hemisphere(normal) result(vector)
+        type(vec3_t), intent(in) :: normal
+        type(vec3_t) :: vector
+
+        vector = random_unit_vector()
+        ! if vector is on the opposite side of the sphere (cos < 0) invert it
+        if (dot(vector, normal) < 0.0_rk) vector = -vector
     end function
 end module
