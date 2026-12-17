@@ -1,6 +1,6 @@
 module camera_mod
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
-    use :: utils_mod,         only: rk, infinity
+    use :: utils_mod,         only: rk, infinity, random_double
     use :: vec3_mod,          only: vec3_t, vec3, unit_vector
     use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod,         only: write_color
@@ -15,10 +15,13 @@ module camera_mod
 
     type :: camera_t
         private
-        real(rk), public :: aspect_ratio = 16.0_rk / 9.0_rk
-        integer,  public :: image_width  = 400
         integer,  public :: unit = output_unit
+        real(rk), public :: aspect_ratio = 16.0_rk / 9.0_rk
+        ! number of sample rays for pixel
+        integer,  public :: samples_per_pixel = 10
+        integer,  public :: image_width  = 400
         integer          :: image_height
+        real(rk)         :: pixel_samples_scale
         type(vec3_t) :: center
         ! position of upper left pixel
         type(vec3_t) :: pixel00_loc
@@ -26,13 +29,14 @@ module camera_mod
         type(vec3_t) :: pixel_delta_u, pixel_delta_v
     contains
         private
-        procedure, public :: render
-        procedure         :: initialize
+        procedure, public :: render     => camera_render
+        procedure         :: initialize => camera_initialize
+        procedure         :: get_ray    => camera_get_ray
     end type
 
 contains
 
-    subroutine initialize(self)
+    subroutine camera_initialize(self)
         class(camera_t), intent(inout) :: self
         real(rk) :: focal_length                ! -z coordinate of viewport center from origin
         real(rk) :: viewport_height             ! height of the 'looking window'
@@ -50,6 +54,7 @@ contains
         viewport_height = 2.0_rk
         viewport_width  = viewport_height * (real(self%image_width, rk) / real(self%image_height, rk))
 
+        self%pixel_samples_scale = 1.0_rk / real(max(self%samples_per_pixel, 1), rk)    ! to avoid /0
 
         !! camera and its frame settings
         ! camera is at origin (0, 0, 0)
@@ -68,7 +73,7 @@ contains
         self%pixel00_loc    = viewport_upper_left + 0.5_rk * (self%pixel_delta_u + self%pixel_delta_v)
     end subroutine
 
-    subroutine render(self, world)
+    subroutine camera_render(self, world)
         class(camera_t), intent(inout) :: self
         type(hittable_list_t), intent(in) :: world
         integer :: i, j    ! cycle counters
@@ -88,18 +93,19 @@ contains
         do j = 1, self%image_height
             do i = 1, self%image_width
                 block
-                    type(vec3_t) :: pixel_center
-                    type(vec3_t) :: ray_direction
                     type(vec3_t) :: pixel_color
+                    type(ray_t) :: r
+                    integer :: sample
 
-                    ! calculate pixel color
-                    pixel_center = self%pixel00_loc + real(i - 1, rk) * self%pixel_delta_u &
-                                                    + real(j - 1, rk) * self%pixel_delta_v
-                    ray_direction = pixel_center - self%center
-                    pixel_color = ray_color(ray(self%center, ray_direction), world)
+                    ! sample pixel with random rays within unit square and get average color
+                    pixel_color = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
+                    do sample = 1, self%samples_per_pixel
+                        r = self%get_ray(i, j)
+                        pixel_color = pixel_color + ray_color(r, world)
+                    end do
                     
                     ! write out pixel
-                    call write_color(pixel_color, self%unit)
+                    call write_color(self%pixel_samples_scale * pixel_color, self%unit)
                 end block
             end do
             ! progress bar, achar(13) = '\r'
@@ -110,6 +116,34 @@ contains
         ! update progress bar
         write(error_unit, '(a)') achar(13) // 'Rendering progress: done'
     end subroutine
+
+
+    ! construct a camera ray originating from the origin and directed at randomly sampled
+    ! point around the pixel i, j within unit square
+    function camera_get_ray(self, i, j) result(r)
+        class(camera_t), intent(in) :: self
+        integer, intent(in) :: i, j
+        type(ray_t)  :: r
+        type(vec3_t) :: offset
+        type(vec3_t) :: pixel_sample, ray_origin
+        type(vec3_t) :: ray_direction
+
+        offset = sample_square()
+        pixel_sample = self%pixel00_loc &
+                     + ((real(i - 1, rk) + offset%x()) * self%pixel_delta_u) &
+                     + ((real(j - 1, rk) + offset%y()) * self%pixel_delta_v)
+        ray_origin = self%center
+        ray_direction = pixel_sample - ray_origin
+        r = ray(ray_origin, ray_direction)
+    end function
+
+    ! returns a vector to a random point in the [-.5,-.5, 0]-[+.5,+.5, 0] unit square
+    function sample_square()
+        type(vec3_t) :: sample_square
+
+        sample_square = vec3(random_double() - 0.5_rk, random_double() - 0.5_rk, 0.0_rk)
+    end function
+
 
     function ray_color(r, wrld)
         type(ray_t), intent(in) :: r

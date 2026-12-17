@@ -3,7 +3,7 @@ module utils_mod
     implicit none
     private
 
-    public :: degrees_to_radians
+    public :: degrees_to_radians, random_double
 
     ! real kind precision
     integer, parameter, public :: rk = real64
@@ -19,5 +19,17 @@ contains
         real(rk) :: radians
 
         radians = degrees * pi / 180.0_rk
+    end function
+
+
+    function random_double(dmin, dmax)
+        real(rk), intent(in), optional :: dmin, dmax
+        real(rk) :: random_double
+
+        call random_number(random_double)    ! [0, 1)
+        ! if only one of the arguments present stick to [0, 1)
+        if (present(dmin) .and. present(dmax)) then
+            random_double = dmin + (dmax - dmin) * random_double
+        end if
     end function
 end module

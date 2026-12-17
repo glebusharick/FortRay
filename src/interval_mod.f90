@@ -13,6 +13,7 @@ module interval_mod
         procedure :: size      => interval_size
         procedure :: contains  => interval_contains
         procedure :: surrounds => interval_surrounds
+        procedure :: clamp     => interval_clamp
     end type
 
     interface interval
@@ -55,5 +56,20 @@ contains
         real(rk), intent(in) :: x
 
         res = self%min < x .and. x < self%max
+    end function
+
+
+    pure function interval_clamp(self, x) result(res)
+        class(interval_t), intent(in) :: self
+        real(rk), intent(in) :: x
+        real(rk) :: res
+
+        if (x < self%min) then
+            res = self%min
+        else if (x > self%max) then
+            res = self%max
+        else
+            res = x
+        end if
     end function
 end module
