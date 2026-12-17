@@ -28,6 +28,7 @@ module camera_mod
         type(vec3_t) :: pixel00_loc
         ! corresponding distances between pixels in horizontal (u) and vertical (v) directions
         type(vec3_t) :: pixel_delta_u, pixel_delta_v
+        type(vec3_t), dimension(:,:), allocatable :: framebuffer
     contains
         private
         procedure, public :: render     => camera_render
@@ -46,6 +47,11 @@ contains
         type(vec3_t) :: viewport_upper_left
 
         self%image_height = max(nint(real(self%image_width, rk) / self%aspect_ratio), 1)
+
+        if (allocated(self%framebuffer)) then
+            deallocate(self%framebuffer)
+        end if
+        allocate(self%framebuffer(self%image_width, self%image_height))
 
         ! viewport settings
 
@@ -91,7 +97,10 @@ contains
         write(self%unit, '(a)') '255' ! color range [0..255]
         
         ! rendering
+        !$omp parallel default(none) shared(self, world) private(j)
         do j = 1, self%image_height
+            ! parallelize pixel row rendering
+            !$omp do schedule(dynamic)
             do i = 1, self%image_width
                 block
                     type(vec3_t) :: pixel_color
@@ -105,13 +114,25 @@ contains
                         pixel_color = pixel_color + ray_color(r, self%max_depth, world)
                     end do
                     
-                    ! write out pixel
-                    call write_color(self%pixel_samples_scale * pixel_color, self%unit)
+                    ! save pixel
+                    self%framebuffer(i,j) = self%pixel_samples_scale * pixel_color
                 end block
             end do
+            !$omp end do
+
             ! progress bar, achar(13) = '\r'
+            !$omp single
             write(error_unit, '(a,i3,a)', advance='no') &
                 achar(13) // 'Rendering progress: ', j * 100 / self%image_height, '%'
+            !$omp end single
+        end do
+        !$omp end parallel
+
+        ! write image
+        do j = 1, self%image_height
+            do i = 1, self%image_width
+                call write_color(self%framebuffer(i,j), self%unit)
+            end do
         end do
 
         ! update progress bar
