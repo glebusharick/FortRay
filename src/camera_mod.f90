@@ -16,10 +16,11 @@ module camera_mod
     type :: camera_t
         private
         integer,  public :: unit = output_unit
-        real(rk), public :: aspect_ratio = 16.0_rk / 9.0_rk
+        real(rk), public :: aspect_ratio      = 1.0_rk
         ! number of sample rays for pixel
         integer,  public :: samples_per_pixel = 10
-        integer,  public :: image_width  = 400
+        integer,  public :: max_depth         = 10
+        integer,  public :: image_width       = 200
         integer          :: image_height
         real(rk)         :: pixel_samples_scale
         type(vec3_t) :: center
@@ -101,7 +102,7 @@ contains
                     pixel_color = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
                     do sample = 1, self%samples_per_pixel
                         r = self%get_ray(i, j)
-                        pixel_color = pixel_color + ray_color(r, world)
+                        pixel_color = pixel_color + ray_color(r, self%max_depth, world)
                     end do
                     
                     ! write out pixel
@@ -137,6 +138,7 @@ contains
         r = ray(ray_origin, ray_direction)
     end function
 
+
     ! returns a vector to a random point in the [-.5,-.5, 0]-[+.5,+.5, 0] unit square
     function sample_square()
         type(vec3_t) :: sample_square
@@ -145,8 +147,9 @@ contains
     end function
 
 
-    recursive function ray_color(r, world) result(ray_colour)
+    recursive function ray_color(r, depth, world) result(ray_colour)
         type(ray_t), intent(in) :: r
+        integer, intent(in) :: depth
         type(hittable_list_t), intent(in) :: world
         type(vec3_t) :: ray_colour
         type(hit_record_t) :: rec
@@ -154,6 +157,12 @@ contains
 
         real(rk)     :: alpha
         type(vec3_t) :: color_top, color_bottom
+
+        ! recursion base (never reached light)
+        if (depth <= 0) then
+            ray_colour = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
+            return
+        end if
 
         ! gradient colors
         color_top    = vec3(0.5_rk, 0.7_rk, 1.0_rk)    ! light blue
@@ -163,7 +172,7 @@ contains
             ! uniform diffuse reflection
             direction = random_on_hemisphere(rec%normal)
             ! coefficient is essentially albedo (reflected/incident light)
-            ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), world)
+            ray_colour = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
         else
             ! if ray doesn't intersect anything color the pixel according to the background
             unit_direction = unit_vector(r%direction())

@@ -26,6 +26,7 @@ program main
     cam%aspect_ratio = 16.0_rk / 9.0_rk
     cam%image_width  = 400
     cam%samples_per_pixel = 100
+    cam%max_depth = 50
 
     ! output file
     open(newunit=cam%unit, file='image.ppm', status='replace', action='write')
