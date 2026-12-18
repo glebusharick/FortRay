@@ -1,5 +1,5 @@
 module material_mod
-    use :: utils_mod, only: rk
+    use :: utils_mod, only: rk, random_double
     use :: vec3_mod, only: vec3_t, vec3, dot, reflect, refract, random_unit_vector, unit_vector
     use :: vec3_mod, only: operator(-), operator(+), operator(*)
     use :: ray_mod, only: ray_t, ray
@@ -175,7 +175,7 @@ contains
         type(ray_t), intent(out) :: scattered
         logical :: is_scattered
         type(vec3_t) :: unit_direction, direction
-        real(rk) :: refr_ind, sin_theta, cos_theta
+        real(rk) :: refr_ind, sin_theta, cos_theta, reflect_lvl
         logical :: cannot_refract
 
         attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless non-absorbing material, like glass
@@ -187,7 +187,8 @@ contains
 
         cannot_refract = refr_ind * sin_theta > 1.0_rk    ! total internal reflection
 
-        if (cannot_refract) then
+        reflect_lvl = random_double()
+        if (cannot_refract .or. reflectance(cos_theta, refr_ind) > reflect_lvl) then
             direction = reflect(unit_direction, rec%normal)
         else
             direction = refract(unit_direction, rec%normal, refr_ind)
@@ -195,5 +196,16 @@ contains
 
         scattered = ray(rec%p, direction)
         is_scattered = .true.
+    end function
+
+
+    function reflectance(cosine, refr_ind)
+        ! Schlick's approximation for reflectance
+        real(rk), intent(in) :: cosine, refr_ind
+        real(rk) :: reflectance, r0
+
+        r0 = (1.0_rk - refr_ind) / (1.0_rk + refr_ind)
+        r0 = r0 * r0
+        reflectance = r0 + (1.0_rk - r0) * (1.0_rk - cosine)**5
     end function
 end module
