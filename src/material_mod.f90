@@ -1,7 +1,7 @@
 module material_mod
     use :: utils_mod, only: rk
-    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, random_unit_vector
-    use :: vec3_mod, only: operator(-), operator(+)
+    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, random_unit_vector, unit_vector
+    use :: vec3_mod, only: operator(-), operator(+), operator(*)
     use :: ray_mod, only: ray_t, ray
     implicit none
     private
@@ -55,6 +55,7 @@ module material_mod
     type, extends(material_t) :: metal_t
         private
         type(vec3_t) :: albedo
+        real(rk)     :: fuzz
     contains
         private
         procedure, public :: scatter => scatter_metal
@@ -116,11 +117,13 @@ contains
     end function
 
 
-    function make_metal(albedo) result(mat)
+    function make_metal(albedo, fuzz) result(mat)
         type(vec3_t), intent(in) :: albedo
+        real(rk), intent(in)     :: fuzz
         type(metal_t) :: mat
 
         mat%albedo = albedo
+        mat%fuzz   = min(max(fuzz, 0.0_rk), 1.0_rk)
     end function
 
 
@@ -135,9 +138,12 @@ contains
 
         ! metal surface reflects like mirror
         reflected = reflect(r_in%direction(), rec%normal)
+        ! apply fuzziness
+        reflected = unit_vector(reflected) + (self%fuzz * random_unit_vector())
 
         scattered = ray(rec%p, reflected)
         attenuation = self%albedo
-        is_scattered = .true.
+        ! scatter only if above the surface
+        is_scattered = dot(reflected, rec%normal) > 0
     end function
 end module
