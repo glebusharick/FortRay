@@ -1,7 +1,7 @@
 module camera_mod
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
-    use :: utils_mod,         only: rk, infinity, random_double
-    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_unit_vector
+    use :: utils_mod,         only: rk, infinity, random_double, degrees_to_radians
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_unit_vector, cross
     use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod,         only: write_color
     use :: ray_mod,           only: ray_t, ray
@@ -22,12 +22,18 @@ module camera_mod
         integer,  public :: max_depth         = 10
         integer,  public :: image_width       = 200
         integer          :: image_height
+        ! vertical field of view (fov)
+        real(rk),   public :: vfov = 90.0_rk
+        type(vec3_t), public :: lookfrom    ! point camera is looking from
+        type(vec3_t), public :: lookat      ! point camera is looking at (center of viewport)
+        type(vec3_t), public :: vup           ! camera-relative up direction
         real(rk)         :: pixel_samples_scale
         type(vec3_t) :: center
         ! position of upper left pixel
         type(vec3_t) :: pixel00_loc
         ! corresponding distances between pixels in horizontal (u) and vertical (v) directions
         type(vec3_t) :: pixel_delta_u, pixel_delta_v
+        type(vec3_t) :: u, v, w
         type(vec3_t), dimension(:,:), allocatable :: framebuffer
     contains
         private
@@ -41,11 +47,11 @@ contains
 
     subroutine camera_initialize(self)
         class(camera_t), intent(inout) :: self
-        real(rk) :: focal_length                ! -z coordinate of viewport center from origin
+        real(rk) :: focal_length                ! camera to viewport distance
         real(rk) :: viewport_height             ! height of the 'looking window'
-        real(rk) :: viewport_width
+        real(rk) :: viewport_width, h
         type(vec3_t) :: viewport_u, viewport_v   ! horizontal (u) and vertical (v) vectors
-        type(vec3_t) :: viewport_upper_left
+        type(vec3_t) :: viewport_upper_left, to_camera
 
         self%image_height = max(nint(real(self%image_width, rk) / self%aspect_ratio), 1)
 
@@ -54,30 +60,28 @@ contains
         end if
         allocate(self%framebuffer(self%image_width, self%image_height))
 
-        ! viewport settings
-
-        ! distance between camera and viewport center, viewport center is at (0, 0, -Lf), Lf - focal length
-        ! arbitrary chosen, scene is in negative z direction
-        focal_length    = 1.0_rk
-        viewport_height = 2.0_rk
+        !! camera and viewport settings
+        self%center = self%lookfrom
+        to_camera = self%lookfrom - self%lookat    ! from target to camera (opposite to view direction)
+        focal_length = to_camera%length()
+        h = tan(degrees_to_radians(self%vfov)/2.0_rk)
+        viewport_height = 2.0_rk * h * focal_length
         viewport_width  = viewport_height * (real(self%image_width, rk) / real(self%image_height, rk))
-
         self%pixel_samples_scale = 1.0_rk / real(max(self%samples_per_pixel, 1), rk)    ! to avoid /0
 
-        !! camera and its frame settings
-        ! camera is at origin (0, 0, 0)
-        self%center = vec3(0.0_rk, 0.0_rk, 0.0_rk)
-
-        ! vectors across the horizontal (+x) and down the vertical (-y) viewport edges
-        viewport_u = vec3(viewport_width, 0.0_rk, 0.0_rk)
-        viewport_v = vec3(0.0_rk, -viewport_height, 0.0_rk)
+        ! camera frame orts
+        self%w = unit_vector(to_camera)    ! scene is along -w direction
+        self%u = unit_vector(cross(self%vup, self%w))
+        self%v = cross(self%w, self%u)
+        viewport_u = viewport_width * self%u
+        viewport_v = viewport_height * (-self%v)
 
         ! horizontal and vertical delta vectors from pixel to pixel
         self%pixel_delta_u = viewport_u / real(self%image_width, rk)
         self%pixel_delta_v = viewport_v / real(self%image_height, rk)
 
         ! location of the upper left corner and pixel
-        viewport_upper_left = self%center + vec3(0.0_rk, 0.0_rk, -focal_length) - 0.5_rk * (viewport_u + viewport_v)
+        viewport_upper_left = self%center - focal_length*self%w - 0.5_rk * (viewport_u + viewport_v)
         self%pixel00_loc    = viewport_upper_left + 0.5_rk * (self%pixel_delta_u + self%pixel_delta_v)
     end subroutine
 
@@ -126,7 +130,7 @@ contains
     end subroutine
 
 
-    ! construct a camera ray originating from the origin and directed at randomly sampled
+    ! construct a ray originating from the camera and directed at randomly sampled
     ! point around the pixel i, j within unit square
     function camera_get_ray(self, i, j) result(r)
         class(camera_t), intent(in) :: self

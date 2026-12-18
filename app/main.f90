@@ -34,6 +34,10 @@ program main
     cam%image_width  = 400
     cam%samples_per_pixel = 100
     cam%max_depth = 50
+    cam%vfov = 20.0_rk
+    cam%lookfrom = vec3(-2.0_rk, 2.0_rk, 1.0_rk)
+    cam%lookat = vec3(0.0_rk, 0.0_rk, -1.0_rk)
+    cam%vup = vec3(0.0_rk, 1.0_rk, 0.0_rk)
 
     ! render
     call system_clock(start_tick, count_rate=rate)
