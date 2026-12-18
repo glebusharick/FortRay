@@ -61,3 +61,6 @@ do j = 1, self%image_height
 end do
 !$omp end parallel
 ```
+
+* Type `hit_record_t` was moved from `hittable_mod` to `material_mod` to solve a circular dependency.
+* Materials are owned by objects in the scene, not shared (`shared_ptr` in the book).
