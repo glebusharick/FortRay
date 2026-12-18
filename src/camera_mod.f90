@@ -6,8 +6,8 @@ module camera_mod
     use :: color_mod,         only: write_color
     use :: ray_mod,           only: ray_t, ray
     use :: interval_mod,      only: interval
-    use :: hittable_mod,      only: hit_record_t
     use :: hittable_list_mod, only: hittable_list_t
+    use :: material_mod,      only: hit_record_t
     implicit none
     private
 
@@ -83,7 +83,7 @@ contains
 
     subroutine camera_render(self, world)
         class(camera_t), intent(inout) :: self
-        type(hittable_list_t), intent(in) :: world
+        type(hittable_list_t), target, intent(in) :: world
         integer :: i, j    ! cycle counters
 
         ! initialize camera
@@ -172,20 +172,21 @@ contains
     end function
 
 
-    recursive function ray_color(r, depth, world) result(res)
+    recursive function ray_color(r, depth, world) result(rcolor)
         type(ray_t), intent(in) :: r
         integer, intent(in) :: depth
-        type(hittable_list_t), intent(in) :: world
-        type(vec3_t) :: res
+        type(hittable_list_t), target, intent(in) :: world
+        type(vec3_t) :: rcolor, attenuation
         type(hit_record_t) :: rec
-        type(vec3_t) :: unit_direction, direction
+        type(vec3_t) :: unit_direction
+        type(ray_t)  :: scattered
 
         real(rk)     :: alpha
         type(vec3_t) :: color_top, color_bottom
 
         ! recursion base (never reached light)
         if (depth <= 0) then
-            res = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
+            rcolor = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! black
             return
         end if
 
@@ -195,17 +196,18 @@ contains
         ! find if ray hits anything
         !! 0.001 to fix shadow acne, depends on scene scale
         if (world%hit(r, interval(0.001_rk, infinity), rec)) then
-            ! lambertian (cosine distribution) diffuse reflection
-            direction = rec%normal + random_unit_vector()
-            ! coefficient is essentially albedo (reflected/incident light)
-            res = 0.5_rk * ray_color(ray(rec%p, direction), depth - 1, world)
+            if (rec%mat%scatter(r, rec, attenuation, scattered)) then
+                rcolor = attenuation * ray_color(scattered, depth - 1, world)
+            else
+                rcolor = vec3(0.0_rk, 0.0_rk, 0.0_rk)    ! absorbed
+            end if
         else
             ! if ray doesn't intersect anything color the pixel according to the background
             unit_direction = unit_vector(r%direction())
             ! normalization to [0, 1]
             alpha = 0.5_rk * (unit_direction%y() + 1.0_rk)
             ! linear interpolation (linear blend or LERP) of colors
-            res = (1.0_rk - alpha) * color_bottom + alpha * color_top
+            rcolor = (1.0_rk - alpha) * color_bottom + alpha * color_top
         end if
     end function
 end module

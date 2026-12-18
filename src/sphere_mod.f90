@@ -3,7 +3,8 @@ module sphere_mod
     use :: vec3_mod,     only: vec3_t, dot, operator(-), operator(/)
     use :: interval_mod, only: interval_t
     use :: ray_mod,      only: ray_t
-    use :: hittable_mod, only: hit_record_t, hittable_t
+    use :: hittable_mod, only: hittable_t
+    use :: material_mod, only: hit_record_t, material_t
     implicit none
     private
     
@@ -13,6 +14,7 @@ module sphere_mod
         private
         type(vec3_t) :: center
         real(rk)     :: radius
+        class(material_t), allocatable :: mat
     contains
         private
         procedure, public :: hit => hit_sphere
@@ -24,18 +26,20 @@ module sphere_mod
 
 contains
 
-    pure function make_sphere(center, radius) result(sph)
+    pure function make_sphere(center, radius, mat) result(sph)
         type(vec3_t), intent(in) :: center
         real(rk), intent(in) :: radius
+        class(material_t), intent(in) :: mat
         type(sphere_t) :: sph
 
         sph%center = center
         sph%radius = max(0.0_rk, radius)
+        allocate(sph%mat, source=mat)
     end function
 
 
     function hit_sphere(self, r, t_range, rec) result(is_hit)
-        class(sphere_t),    intent(in)  :: self
+        class(sphere_t), target, intent(in)  :: self
         type(ray_t),        intent(in)  :: r
         type(interval_t),   intent(in)  :: t_range
         type(hit_record_t), intent(out) :: rec
@@ -84,6 +88,7 @@ contains
             rec%p = r%at(root)
             outward_normal = (rec%p - self%center) / self%radius
             call rec%set_face_normal(r, outward_normal)
+            rec%mat => self%mat
         end if
     end function
 end module

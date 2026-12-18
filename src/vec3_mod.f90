@@ -5,7 +5,7 @@ module vec3_mod
 
     public :: vec3_t, vec3
     public :: operator(+), operator(-), operator(*), operator(/)
-    public :: dot, cross, unit_vector
+    public :: dot, cross, unit_vector, reflect
     public :: random_vector, random_unit_vector, random_on_hemisphere
 
     ! vector in 3D
@@ -17,6 +17,7 @@ module vec3_mod
         procedure, public :: x, y, z
         procedure, public :: length
         procedure, public :: length_squared
+        procedure, public :: near_zero
     end type
 
     ! vec3_t constructor
@@ -103,6 +104,14 @@ contains
     end function
 
 
+    pure logical function near_zero(self)
+        class(vec3_t), intent(in) :: self
+        real(rk), parameter :: tol = 1.0e-8_rk
+
+        near_zero = all(abs(self%e) < tol)
+    end function
+
+
     ! vector utility functions
 
     pure function vec_add_vec(vector1, vector2) result(res)
@@ -179,6 +188,15 @@ contains
         res%e = [vector1%e(2)*vector2%e(3) - vector1%e(3)*vector2%e(2), &
                  vector1%e(3)*vector2%e(1) - vector1%e(1)*vector2%e(3), &
                  vector1%e(1)*vector2%e(2) - vector1%e(2)*vector2%e(1) ]
+    end function
+
+
+    pure function reflect(v, n) result(res)
+        type(vec3_t), intent(in) :: v, n
+        type(vec3_t) :: res
+
+        ! reverse normal component of vector v
+        res = v - 2.0_rk * dot(v, n) * n
     end function
 
 

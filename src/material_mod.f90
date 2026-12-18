@@ -1,0 +1,105 @@
+module material_mod
+    use :: utils_mod, only: rk
+    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, random_unit_vector
+    use :: vec3_mod, only: operator(-), operator(+)
+    use :: ray_mod, only: ray_t, ray
+    implicit none
+    private
+
+    public :: material_t, hit_record_t
+    public :: lambertian_t, lambertian
+
+
+    type, abstract :: material_t
+    contains
+        private
+        procedure(scatter_interface), public, deferred :: scatter
+    end type
+
+    ! all fields of this type are public
+    type :: hit_record_t
+        type(vec3_t) :: p    ! hit point
+        real(rk)     :: t    ! ray parameter at hit
+        type(vec3_t) :: normal
+        logical      :: front_face
+        class(material_t), pointer :: mat => null()
+    contains
+        procedure :: set_face_normal
+    end type
+
+    abstract interface
+        function scatter_interface(self, r_in, rec, attenuation, scattered) result(is_scattered)
+            import :: rk, material_t, ray_t, hit_record_t, vec3_t
+            class(material_t), intent(in) :: self
+            ! incident ray
+            type(ray_t), intent(in) :: r_in
+            type(hit_record_t), intent(in) :: rec
+            type(vec3_t), intent(out) :: attenuation
+            type(ray_t), intent(out) :: scattered
+            logical :: is_scattered
+        end function
+    end interface
+
+    type, extends(material_t) :: lambertian_t
+        private
+        type(vec3_t) :: albedo    ! essentially color
+    contains
+        private
+        procedure, public :: scatter => scatter_lambertian
+    end type
+
+    interface lambertian
+        module procedure :: make_lambertian
+    end interface
+
+contains
+
+    pure subroutine set_face_normal(self, r, outward_normal)
+        class(hit_record_t), intent(inout) :: self
+        type(ray_t),  intent(in) :: r
+        !! parameter outward_normal is assumed to have unit length
+        type(vec3_t), intent(in) :: outward_normal
+
+        ! surface normal points always against the ray (angle > 90°)
+        self%front_face = dot(r%direction(), outward_normal) < 0.0_rk
+        if (self%front_face) then
+            ! ray is outside the object
+            self%normal = outward_normal
+        else
+            ! ray is inside the object
+            self%normal = -outward_normal
+        end if
+    end subroutine
+
+
+    function make_lambertian(albedo) result(mat)
+        type(vec3_t), intent(in) :: albedo
+        type(lambertian_t) :: mat
+
+        mat%albedo = albedo
+    end function
+
+
+    function scatter_lambertian(self, r_in, rec, attenuation, scattered) result(is_scattered)
+        class(lambertian_t), intent(in) :: self
+        type(ray_t), intent(in) :: r_in
+        type(hit_record_t), intent(in) :: rec
+        type(vec3_t), intent(out) :: attenuation
+        type(ray_t), intent(out) :: scattered
+        logical :: is_scattered
+        type(vec3_t) :: scatter_direction
+
+        ! to avoid warning about dummy argument
+        associate(unused => r_in)
+        end associate
+
+        ! Lambertian reflection (proportional to cos(theta), theta - angle to normal)
+        scatter_direction = rec%normal + random_unit_vector()
+        ! check for degeneracy of scatter direction
+        if (scatter_direction%near_zero()) scatter_direction = rec%normal
+
+        scattered = ray(rec%p, scatter_direction)
+        attenuation = self%albedo
+        is_scattered = .true.
+    end function
+end module

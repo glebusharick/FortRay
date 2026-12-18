@@ -2,7 +2,8 @@ module hittable_list_mod
     use :: utils_mod,    only: rk
     use :: interval_mod, only: interval_t, interval
     use :: ray_mod,      only: ray_t
-    use :: hittable_mod, only: hit_record_t, hittable_t
+    use :: hittable_mod,  only: hittable_t
+    use :: material_mod,  only: hit_record_t
     implicit none
     private
 
@@ -53,7 +54,7 @@ contains
 
 
     function hit_list(self, r, t_range, rec) result(hit_anything)
-        class(hittable_list_t), intent(in)  :: self
+        class(hittable_list_t), target, intent(in)  :: self
         type(ray_t),            intent(in)  :: r
         type(interval_t),       intent(in)  :: t_range
         type(hit_record_t),     intent(out) :: rec
