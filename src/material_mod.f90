@@ -174,16 +174,26 @@ contains
         type(vec3_t), intent(out) :: attenuation
         type(ray_t), intent(out) :: scattered
         logical :: is_scattered
-        type(vec3_t) :: refracted
-        real(rk) :: refr_ind
+        type(vec3_t) :: unit_direction, direction
+        real(rk) :: refr_ind, sin_theta, cos_theta
+        logical :: cannot_refract
 
-        attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless material, like glass
-        refr_ind = merge(1.0_rk / self%refraction_index, self%refraction_index, rec%front_face)
+        attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless non-absorbing material, like glass
+        refr_ind = merge(1.0_rk/self%refraction_index, self%refraction_index, rec%front_face)
+        unit_direction = unit_vector(r_in%direction())
 
-        ! refracted ray
-        refracted = refract(unit_vector(r_in%direction()), rec%normal, refr_ind)
+        cos_theta = min(dot(-unit_direction, rec%normal), 1.0_rk)
+        sin_theta = sqrt(1.0_rk - cos_theta*cos_theta)
 
-        scattered = ray(rec%p, refracted)
+        cannot_refract = refr_ind * sin_theta > 1.0_rk    ! total internal reflection
+
+        if (cannot_refract) then
+            direction = reflect(unit_direction, rec%normal)
+        else
+            direction = refract(unit_direction, rec%normal, refr_ind)
+        end if
+
+        scattered = ray(rec%p, direction)
         is_scattered = .true.
     end function
 end module

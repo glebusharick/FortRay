@@ -23,7 +23,7 @@ program main
     !! scene set up
     ! 3 spheres
     call world%add(sphere(vec3(0.0_rk, 0.0_rk, -1.2_rk), 0.5_rk, lambertian(vec3(0.1_rk, 0.2_rk, 0.5_rk))))
-    call world%add(sphere(vec3(-1.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, dielectric(1.52_rk)))
+    call world%add(sphere(vec3(-1.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, dielectric(1.0_rk / 1.33_rk)))
     call world%add(sphere(vec3(1.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, metal(vec3(0.8_rk, 0.6_rk, 0.2_rk), 1.0_rk)))
     ! ground sphere
     call world%add(sphere(vec3(0.0_rk, -100.5_rk, -1.0_rk), 100.0_rk, lambertian(vec3(0.8_rk, 0.8_rk, 0.0_rk))))
