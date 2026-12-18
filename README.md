@@ -64,3 +64,8 @@ end do
 
 * Type `hit_record_t` was moved from `hittable_mod` to `material_mod` to solve a circular dependency.
 * Materials are owned by objects in the scene, not shared (`shared_ptr` in the book).
+* Also implemented [Fresnel equations](https://en.wikipedia.org/wiki/Fresnel_equations) for comparison with Schlick approximation (switch `use_schlick` constant off in `material_mod`). They give a brighter rim on the glass ball:
+
+| Schlick approximation                               | Exact Fresnel                                       |
+|:---:                                                |:---:                                                |
+| ![Schlick](images/15_hollow_glass_ball_schlick.png) | ![Fresnel](images/16_hollow_glass_ball_fresnel.png) |
