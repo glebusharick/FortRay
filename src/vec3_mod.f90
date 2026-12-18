@@ -1,12 +1,12 @@
 module vec3_mod
-    use :: utils_mod, only: rk
+    use :: utils_mod, only: rk, random_double
     implicit none
     private
 
     public :: vec3_t, vec3
     public :: operator(+), operator(-), operator(*), operator(/)
     public :: dot, cross, unit_vector, reflect, refract
-    public :: random_vector, random_unit_vector, random_on_hemisphere
+    public :: random_vector, random_unit_vector, random_on_hemisphere, random_in_unit_disk
 
     ! vector in 3D
     type :: vec3_t
@@ -258,5 +258,15 @@ contains
         vector = random_unit_vector()
         ! if vector is on the opposite side of the sphere (cos < 0) invert it
         if (dot(vector, normal) < 0.0_rk) vector = -vector
+    end function
+
+
+    function random_in_unit_disk() result(p)
+        type(vec3_t) :: p
+
+        do
+            p = vec3(random_double(-1.0_rk, 1.0_rk), random_double(-1.0_rk, 1.0_rk), 0.0_rk)
+            if (p%length_squared() < 1.0_rk) exit
+        end do
     end function
 end module

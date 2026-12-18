@@ -1,7 +1,7 @@
 module camera_mod
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
     use :: utils_mod,         only: rk, infinity, random_double, degrees_to_radians
-    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_unit_vector, cross
+    use :: vec3_mod,          only: vec3_t, vec3, unit_vector, random_unit_vector, cross, random_in_unit_disk
     use :: vec3_mod,          only: operator(+), operator(-), operator(*), operator(/)
     use :: color_mod,         only: write_color
     use :: ray_mod,           only: ray_t, ray
@@ -25,8 +25,10 @@ module camera_mod
         ! vertical field of view (fov)
         real(rk),   public :: vfov = 90.0_rk
         type(vec3_t), public :: lookfrom    ! point camera is looking from
-        type(vec3_t), public :: lookat      ! point camera is looking at (center of viewport)
+        type(vec3_t), public :: lookat      ! point camera is looking at
         type(vec3_t), public :: vup           ! camera-relative up direction
+        real(rk), public :: defocus_angle = 0.0_rk           ! variation angle of rays through each pixel
+        real(rk), public :: focus_dist = 10.0_rk             ! distance from camera lookfrom point to plane of perfect focus
         real(rk)         :: pixel_samples_scale
         type(vec3_t) :: center
         ! position of upper left pixel
@@ -34,6 +36,8 @@ module camera_mod
         ! corresponding distances between pixels in horizontal (u) and vertical (v) directions
         type(vec3_t) :: pixel_delta_u, pixel_delta_v
         type(vec3_t) :: u, v, w
+        type(vec3_t) :: defocus_disk_u                  ! defocus disk horizontal radius
+        type(vec3_t) :: defocus_disk_v                  ! defocus disk vertical radius
         type(vec3_t), dimension(:,:), allocatable :: framebuffer
     contains
         private
@@ -41,15 +45,15 @@ module camera_mod
         procedure         :: initialize => camera_initialize
         procedure         :: get_ray    => camera_get_ray
         procedure, public :: save_image => camera_save_image
+        procedure         :: defocus_disk_sample => camera_defocus_disk_sample
     end type
 
 contains
 
     subroutine camera_initialize(self)
         class(camera_t), intent(inout) :: self
-        real(rk) :: focal_length                ! camera to viewport distance
         real(rk) :: viewport_height             ! height of the 'looking window'
-        real(rk) :: viewport_width, h
+        real(rk) :: viewport_width, h, defocus_radius
         type(vec3_t) :: viewport_u, viewport_v   ! horizontal (u) and vertical (v) vectors
         type(vec3_t) :: viewport_upper_left, to_camera
 
@@ -63,9 +67,8 @@ contains
         !! camera and viewport settings
         self%center = self%lookfrom
         to_camera = self%lookfrom - self%lookat    ! from target to camera (opposite to view direction)
-        focal_length = to_camera%length()
         h = tan(degrees_to_radians(self%vfov)/2.0_rk)
-        viewport_height = 2.0_rk * h * focal_length
+        viewport_height = 2.0_rk * h * self%focus_dist
         viewport_width  = viewport_height * (real(self%image_width, rk) / real(self%image_height, rk))
         self%pixel_samples_scale = 1.0_rk / real(max(self%samples_per_pixel, 1), rk)    ! to avoid /0
 
@@ -81,8 +84,13 @@ contains
         self%pixel_delta_v = viewport_v / real(self%image_height, rk)
 
         ! location of the upper left corner and pixel
-        viewport_upper_left = self%center - focal_length*self%w - 0.5_rk * (viewport_u + viewport_v)
+        viewport_upper_left = self%center - self%focus_dist*self%w - 0.5_rk * (viewport_u + viewport_v)
         self%pixel00_loc    = viewport_upper_left + 0.5_rk * (self%pixel_delta_u + self%pixel_delta_v)
+
+        ! camera defocus disk orts
+        defocus_radius = self%focus_dist * tan(degrees_to_radians(self%defocus_angle/2.0_rk))
+        self%defocus_disk_u = self%u * defocus_radius
+        self%defocus_disk_v = self%v * defocus_radius
     end subroutine
 
     subroutine camera_render(self, world)
@@ -130,7 +138,7 @@ contains
     end subroutine
 
 
-    ! construct a ray originating from the camera and directed at randomly sampled
+    ! construct a ray originating from the defocus disk and directed at randomly sampled
     ! point around the pixel i, j within unit square
     function camera_get_ray(self, i, j) result(r)
         class(camera_t), intent(in) :: self
@@ -144,7 +152,11 @@ contains
         pixel_sample = self%pixel00_loc &
                      + ((real(i - 1, rk) + offset%x()) * self%pixel_delta_u) &
                      + ((real(j - 1, rk) + offset%y()) * self%pixel_delta_v)
-        ray_origin = self%center
+        if (self%defocus_angle <= 0.0_rk) then
+            ray_origin = self%center
+        else
+            ray_origin = self%defocus_disk_sample()
+        end if
         ray_direction = pixel_sample - ray_origin
         r = ray(ray_origin, ray_direction)
     end function
@@ -166,6 +178,16 @@ contains
             end do
         end do
     end subroutine
+
+
+    function camera_defocus_disk_sample(self)
+        class(camera_t), intent(in) :: self
+        type(vec3_t) :: camera_defocus_disk_sample
+        type(vec3_t) :: p
+
+        p = random_in_unit_disk()
+        camera_defocus_disk_sample = self%center + (p%x() * self%defocus_disk_u) + (p%y() * self%defocus_disk_v)
+    end function
 
 
     ! returns a vector to a random point in the [-.5,-.5, 0]-[+.5,+.5, 0] unit square

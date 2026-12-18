@@ -38,6 +38,8 @@ program main
     cam%lookfrom = vec3(-2.0_rk, 2.0_rk, 1.0_rk)
     cam%lookat = vec3(0.0_rk, 0.0_rk, -1.0_rk)
     cam%vup = vec3(0.0_rk, 1.0_rk, 0.0_rk)
+    cam%defocus_angle = 10.0_rk
+    cam%focus_dist = 3.4_rk
 
     ! render
     call system_clock(start_tick, count_rate=rate)
