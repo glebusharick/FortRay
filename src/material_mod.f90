@@ -9,6 +9,8 @@ module material_mod
     public :: material_t, hit_record_t
     public :: lambertian_t, lambertian, metal_t, metal, dielectric_t, dielectric
 
+    ! parameter to switch between Schlick and Fresnel reflectance
+    logical, parameter :: use_schlick = .true.
 
     type, abstract :: material_t
     contains
@@ -67,9 +69,10 @@ module material_mod
 
     type, extends(material_t) :: dielectric_t
         private
-        real(rk) :: refraction_index    ! refractive index scaled down by refr. index of enclosing media (typically air, eta = 1.0)
-    contains    
-        procedure :: scatter => scatter_dielectric
+        real(rk) :: refraction_index    ! eta_material / eta_outside
+    contains
+        private
+        procedure, public :: scatter => scatter_dielectric
     end type
 
     interface dielectric
@@ -175,7 +178,7 @@ contains
         type(ray_t), intent(out) :: scattered
         logical :: is_scattered
         type(vec3_t) :: unit_direction, direction
-        real(rk) :: refr_ind, sin_theta, cos_theta, reflect_lvl
+        real(rk) :: refr_ind, sin_theta, cos_theta, reflect_lvl, reflectance
         logical :: cannot_refract
 
         attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless non-absorbing material, like glass
@@ -188,7 +191,14 @@ contains
         cannot_refract = refr_ind * sin_theta > 1.0_rk    ! total internal reflection
 
         reflect_lvl = random_double()
-        if (cannot_refract .or. reflectance(cos_theta, refr_ind) > reflect_lvl) then
+        ! choose reflectance formula
+        if (use_schlick) then
+            reflectance = reflectance_schlick(cos_theta, refr_ind)
+        else
+            reflectance = reflectance_fresnel(cos_theta, refr_ind)
+        end if
+
+        if (cannot_refract .or. reflectance > reflect_lvl) then
             direction = reflect(unit_direction, rec%normal)
         else
             direction = refract(unit_direction, rec%normal, refr_ind)
@@ -199,7 +209,7 @@ contains
     end function
 
 
-    function reflectance(cosine, refr_ind)
+    pure function reflectance_schlick(cosine, refr_ind) result(reflectance)
         ! Schlick's approximation for reflectance
         real(rk), intent(in) :: cosine, refr_ind
         real(rk) :: reflectance, r0
@@ -207,5 +217,23 @@ contains
         r0 = (1.0_rk - refr_ind) / (1.0_rk + refr_ind)
         r0 = r0 * r0
         reflectance = r0 + (1.0_rk - r0) * (1.0_rk - cosine)**5
+    end function
+
+
+    pure function reflectance_fresnel(cos_i, refr_ind) result(reff)
+        ! Fresnel reflectance coefficient, refr_ind = eta_i / eta_t
+        real(rk), intent(in) :: cos_i, refr_ind
+        real(rk) :: reff, sin2_t, cos_t, rs, rp
+
+        sin2_t = refr_ind*refr_ind * (1.0_rk - cos_i*cos_i)    ! Snell's law: sin_t = n * sin_i
+        if (sin2_t >= 1.0_rk) then
+            ! total internal reflection, cos_t not defined
+            reff = 1.0_rk
+        else
+            cos_t = sqrt(1.0_rk - sin2_t)
+            rs = (refr_ind * cos_i - cos_t) / (refr_ind * cos_i + cos_t)
+            rp = (refr_ind * cos_t - cos_i) / (refr_ind * cos_t + cos_i)
+            reff = 0.5_rk * (rs*rs + rp*rp)
+        end if
     end function
 end module
