@@ -5,7 +5,7 @@ module vec3_mod
 
     public :: vec3_t, vec3
     public :: operator(+), operator(-), operator(*), operator(/)
-    public :: dot, cross, unit_vector, reflect
+    public :: dot, cross, unit_vector, reflect, refract
     public :: random_vector, random_unit_vector, random_on_hemisphere
 
     ! vector in 3D
@@ -197,6 +197,20 @@ contains
 
         ! reverse normal component of vector v
         res = v - 2.0_rk * dot(v, n) * n
+    end function
+
+
+    function refract(v, n, etai_over_etat)
+        type(vec3_t), intent(in) :: v, n
+        real(rk), intent(in) :: etai_over_etat    ! ratio of refractive indeces (eta1/eta2), Snell's law
+        type(vec3_t) :: refract, r_out_perp, r_out_paral
+        real(rk) :: cos_theta
+
+        cos_theta = min(dot(-v, n), 1.0_rk)
+        r_out_perp = etai_over_etat * (v + cos_theta*n)
+        r_out_paral = -sqrt(abs(1.0_rk - r_out_perp%length_squared())) * n
+
+        refract = r_out_perp + r_out_paral
     end function
 
 

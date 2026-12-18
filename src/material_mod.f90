@@ -1,13 +1,13 @@
 module material_mod
     use :: utils_mod, only: rk
-    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, random_unit_vector, unit_vector
+    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, refract, random_unit_vector, unit_vector
     use :: vec3_mod, only: operator(-), operator(+), operator(*)
     use :: ray_mod, only: ray_t, ray
     implicit none
     private
 
     public :: material_t, hit_record_t
-    public :: lambertian_t, lambertian, metal_t, metal
+    public :: lambertian_t, lambertian, metal_t, metal, dielectric_t, dielectric
 
 
     type, abstract :: material_t
@@ -63,6 +63,17 @@ module material_mod
 
     interface metal
         module procedure :: make_metal
+    end interface
+
+    type, extends(material_t) :: dielectric_t
+        private
+        real(rk) :: refraction_index    ! refractive index scaled down by refr. index of enclosing media (typically air, eta = 1.0)
+    contains    
+        procedure :: scatter => scatter_dielectric
+    end type
+
+    interface dielectric
+        module procedure :: make_dielectric
     end interface
 
 contains
@@ -145,5 +156,34 @@ contains
         attenuation = self%albedo
         ! scatter only if above the surface
         is_scattered = dot(reflected, rec%normal) > 0
+    end function
+
+
+    function make_dielectric(refraction_index) result(mat)
+        real(rk), intent(in) :: refraction_index
+        type(dielectric_t) :: mat
+
+        mat%refraction_index = refraction_index
+    end function
+
+
+    function scatter_dielectric(self, r_in, rec, attenuation, scattered) result(is_scattered)
+        class(dielectric_t), intent(in) :: self
+        type(ray_t), intent(in) :: r_in
+        type(hit_record_t), intent(in) :: rec
+        type(vec3_t), intent(out) :: attenuation
+        type(ray_t), intent(out) :: scattered
+        logical :: is_scattered
+        type(vec3_t) :: refracted
+        real(rk) :: refr_ind
+
+        attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless material, like glass
+        refr_ind = merge(1.0_rk / self%refraction_index, self%refraction_index, rec%front_face)
+
+        ! refracted ray
+        refracted = refract(unit_vector(r_in%direction()), rec%normal, refr_ind)
+
+        scattered = ray(rec%p, refracted)
+        is_scattered = .true.
     end function
 end module
