@@ -7,7 +7,7 @@ module material_mod
     private
 
     public :: material_t, hit_record_t
-    public :: lambertian_t, lambertian
+    public :: lambertian_t, lambertian, metal_t, metal
 
 
     type, abstract :: material_t
@@ -50,6 +50,18 @@ module material_mod
 
     interface lambertian
         module procedure :: make_lambertian
+    end interface
+
+    type, extends(material_t) :: metal_t
+        private
+        type(vec3_t) :: albedo
+    contains
+        private
+        procedure, public :: scatter => scatter_metal
+    end type
+
+    interface metal
+        module procedure :: make_metal
     end interface
 
 contains
@@ -99,6 +111,32 @@ contains
         if (scatter_direction%near_zero()) scatter_direction = rec%normal
 
         scattered = ray(rec%p, scatter_direction)
+        attenuation = self%albedo
+        is_scattered = .true.
+    end function
+
+
+    function make_metal(albedo) result(mat)
+        type(vec3_t), intent(in) :: albedo
+        type(metal_t) :: mat
+
+        mat%albedo = albedo
+    end function
+
+
+    function scatter_metal(self, r_in, rec, attenuation, scattered) result(is_scattered)
+        class(metal_t), intent(in) :: self
+        type(ray_t), intent(in) :: r_in
+        type(hit_record_t), intent(in) :: rec
+        type(vec3_t), intent(out) :: attenuation
+        type(ray_t), intent(out) :: scattered
+        logical :: is_scattered
+        type(vec3_t) :: reflected
+
+        ! metal surface reflects like mirror
+        reflected = reflect(r_in%direction(), rec%normal)
+
+        scattered = ray(rec%p, reflected)
         attenuation = self%albedo
         is_scattered = .true.
     end function

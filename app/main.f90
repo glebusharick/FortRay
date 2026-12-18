@@ -6,7 +6,7 @@ program main
     use :: hittable_list_mod, only: hittable_list_t
     use :: sphere_mod,        only: sphere
     use :: camera_mod,        only: camera_t
-    use :: material_mod,      only: lambertian
+    use :: material_mod,      only: lambertian, metal
     implicit none
 
     ! output image file
@@ -21,8 +21,10 @@ program main
     type(camera_t) :: cam
 
     !! scene set up
-    ! main sphere
-    call world%add(sphere(vec3(0.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, lambertian(vec3(0.1_rk, 0.2_rk, 0.5_rk))))
+    ! 3 spheres
+    call world%add(sphere(vec3(0.0_rk, 0.0_rk, -1.2_rk), 0.5_rk, lambertian(vec3(0.1_rk, 0.2_rk, 0.5_rk))))
+    call world%add(sphere(vec3(-1.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, metal(vec3(0.8_rk, 0.8_rk, 0.8_rk))))
+    call world%add(sphere(vec3(1.0_rk, 0.0_rk, -1.0_rk), 0.5_rk, metal(vec3(0.8_rk, 0.6_rk, 0.2_rk))))
     ! ground sphere
     call world%add(sphere(vec3(0.0_rk, -100.5_rk, -1.0_rk), 100.0_rk, lambertian(vec3(0.8_rk, 0.8_rk, 0.0_rk))))
 
