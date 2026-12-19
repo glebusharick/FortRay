@@ -70,7 +70,7 @@ contains
         ! a * t**2 + b * t + c == 0, where
         ! a = D**2, b = 2 * D * (O - C), c = (O - C)**2 - r**2
         ! b is even (h = b / 2), so simplified formula can be used
-        current_center = self%center%at(r%time())
+        current_center = self%center%at(r%time())    ! for parabolic motion: r%time() * (2.0_rk - r%time())
         co  = r%origin() - current_center    ! (O - C)
         dir = r%direction()                  ! D
 

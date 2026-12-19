@@ -67,9 +67,24 @@ end do
 * Also implemented [Fresnel equations](https://en.wikipedia.org/wiki/Fresnel_equations) for comparison with Schlick approximation (switch `use_schlick` constant off in `material_mod`). They give a brighter rim on the glass ball, which also picks up colors from the opposite side:
 
 | Schlick approximation                               | Exact Fresnel                                       |
-|:---:                                                |:---:                                                |
+|:---------------------------------------------------:|:---------------------------------------------------:|
 | ![Schlick](images/15_hollow_glass_ball_schlick.png) | ![Fresnel](images/16_hollow_glass_ball_fresnel.png) |
 
 * Final scene rendering (1200x675, SPP 10, max depth 50, serial) took 52-54 s on my machine (i9-10900K), which is ca. 1.6x slower than the reference C++ implementation from the book (both compiled with `-O3 -march=native -ffast-math` flags). This is probably due to the overhead of polymorphic `hit` calls. Rendering of the final scene with SPP 500 took 5 min on 20 threads.
 
 ![Book 1 cover](images/22_book_cover_1_fresnel_w1200_spp500_d50.png)
+
+### The Next Week
+
+* Motion blur was straightforward to implement. In the book, the spheres move linearly, while a really bouncing ball moves along a parabola and slows down near the top. So I also tried parabolic motion, with the ball reaching the top at t = 1, by mapping time t in [0, 1) to t(2 − t):
+
+```fortran
+! uniform
+current_center = self%center%at(r%time())
+! parabolic
+current_center = self%center%at(r%time() * (2.0_rk - r%time()))
+```
+
+| Uniform motion                             | Parabolic motion                                       |
+|:------------------------------------------:|:------------------------------------------------------:|
+| ![Uniform](images/23_bouncing_spheres.png) | ![Parabolic](images/24_bouncing_spheres_parabolic.png) |
