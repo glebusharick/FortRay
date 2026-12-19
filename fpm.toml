@@ -20,7 +20,7 @@ library = false
 
 [features]
 # optimized build: -ffat-lto-objects is necessary for final lto with compiled static library
-fast.gfortran.flags           = "-O2 -flto -ffat-lto-objects"
+fast.gfortran.flags           = "-O3 -march=native -ffast-math -flto -ffat-lto-objects"
 fast.gfortran.link-time-flags = "-flto"
 fast.dependencies.openmp      = "*"
 

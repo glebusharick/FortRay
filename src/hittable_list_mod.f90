@@ -57,7 +57,7 @@ contains
         class(hittable_list_t), target, intent(in)  :: self
         type(ray_t),            intent(in)  :: r
         type(interval_t),       intent(in)  :: t_range
-        type(hit_record_t),     intent(out) :: rec
+        type(hit_record_t),     intent(inout) :: rec
         logical :: hit_anything
 
         type(hit_record_t) :: temp_rec

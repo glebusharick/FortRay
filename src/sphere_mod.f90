@@ -42,7 +42,7 @@ contains
         class(sphere_t), target, intent(in)  :: self
         type(ray_t),        intent(in)  :: r
         type(interval_t),   intent(in)  :: t_range
-        type(hit_record_t), intent(out) :: rec
+        type(hit_record_t), intent(inout) :: rec
         logical :: is_hit
 
         type(vec3_t) :: co, dir, outward_normal

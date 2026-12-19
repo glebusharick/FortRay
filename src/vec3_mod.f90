@@ -11,7 +11,7 @@ module vec3_mod
     ! vector in 3D
     type :: vec3_t
         private
-        real(rk), dimension(3) :: e = 0.0_rk
+        real(rk), dimension(3) :: e
     contains
         private
         procedure, public :: x, y, z
@@ -92,7 +92,6 @@ contains
     pure real(rk) function length(self)
         class(vec3_t), intent(in) :: self
 
-        !TODO compare with sqrt(self%length_squared())
         length = norm2(self%e)
     end function
 
