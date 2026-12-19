@@ -5,7 +5,6 @@ module interval_mod
 
     public :: interval_t, interval
 
-    ! all fields are public
     type :: interval_t
         real(rk) :: min = +infinity
         real(rk) :: max = -infinity
@@ -23,7 +22,7 @@ module interval_mod
     ! common intervals
     type(interval_t), parameter, public :: empty    = interval_t(+infinity, -infinity)
     type(interval_t), parameter, public :: universe = interval_t(-infinity, +infinity)
- 
+
 contains
 
     pure function interval_from_reals(left, right) result(res)
@@ -45,15 +44,15 @@ contains
 
     pure logical function interval_contains(self, x) result(res)
         class(interval_t), intent(in) :: self
-        real(rk), intent(in) :: x
+        real(rk),          intent(in) :: x
 
-        res = self%min <= x .and. x <= self%max  
+        res = self%min <= x .and. x <= self%max
     end function
 
 
     pure logical function interval_surrounds(self, x) result(res)
         class(interval_t), intent(in) :: self
-        real(rk), intent(in) :: x
+        real(rk),          intent(in) :: x
 
         res = self%min < x .and. x < self%max
     end function
@@ -61,7 +60,7 @@ contains
 
     pure function interval_clamp(self, x) result(res)
         class(interval_t), intent(in) :: self
-        real(rk), intent(in) :: x
+        real(rk),          intent(in) :: x
         real(rk) :: res
 
         if (x < self%min) then

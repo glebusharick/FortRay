@@ -8,7 +8,6 @@ module vec3_mod
     public :: dot, cross, unit_vector, reflect, refract
     public :: random_vector, random_unit_vector, random_on_hemisphere, random_in_unit_disk
 
-    ! vector in 3D
     type :: vec3_t
         private
         real(rk), dimension(3) :: e
@@ -20,13 +19,10 @@ module vec3_mod
         procedure, public :: near_zero
     end type
 
-    ! vec3_t constructor
     interface vec3
         module procedure :: vec_from_array
         module procedure :: vec_from_reals
     end interface
-
-    ! operator overloadings
 
     interface operator(+)
         module procedure :: vec_add_vec
@@ -48,8 +44,6 @@ module vec3_mod
 
 contains
 
-    ! vec3_t constructors
-
     pure function vec_from_array(q) result(res)
         real(rk), dimension(3), intent(in) :: q
         type(vec3_t) :: res
@@ -65,8 +59,6 @@ contains
         res%e = [ex, ey, ez]
     end function
 
-
-    ! vec3_t-bound procedures
 
     pure real(rk) function x(self)
         class(vec3_t), intent(in) :: self
@@ -111,8 +103,6 @@ contains
     end function
 
 
-    ! vector utility functions
-
     pure function vec_add_vec(vector1, vector2) result(res)
         type(vec3_t), intent(in) :: vector1, vector2
         type(vec3_t) :: res
@@ -137,7 +127,6 @@ contains
     end function
 
 
-    ! component-wise multiplication 
     pure function vec_mul_vec(vector1, vector2) result(res)
         type(vec3_t), intent(in) :: vector1, vector2
         type(vec3_t) :: res
@@ -194,18 +183,18 @@ contains
         type(vec3_t), intent(in) :: v, n
         type(vec3_t) :: res
 
-        ! reverse normal component of vector v
         res = v - 2.0_rk * dot(v, n) * n
     end function
 
 
     function refract(v, n, etai_over_etat)
         type(vec3_t), intent(in) :: v, n
-        real(rk), intent(in) :: etai_over_etat    ! ratio of refractive indeces (eta1/eta2), Snell's law
+        real(rk), intent(in) :: etai_over_etat
         type(vec3_t) :: refract, r_out_perp, r_out_paral
         real(rk) :: cos_theta
 
         cos_theta = min(dot(-v, n), 1.0_rk)
+
         r_out_perp = etai_over_etat * (v + cos_theta*n)
         r_out_paral = -sqrt(abs(1.0_rk - r_out_perp%length_squared())) * n
 
@@ -214,12 +203,12 @@ contains
 
 
     pure function unit_vector(vector) result(res)
-        type(vec3_t), intent(in) :: vector
+        type(vec3_t), intent(in) :: vector    ! must be non-zero
         type(vec3_t) :: res
 
-        !! implies that vector is non-zero
         res = vector / vector%length()
     end function
+
 
     function random_vector(dmin, dmax) result(vector)
         real(rk), intent(in), optional :: dmin, dmax
@@ -237,12 +226,10 @@ contains
         real(rk) :: lensq
 
         do
-            ! random vector from a center of a cube
             p = random_vector(-1.0_rk, 1.0_rk)
             lensq = p%length_squared()
-            ! take first vector which is inside unit sphere
-            ! and non-zero (lensq doesn't underflow)
             if (lensq <= 1.0_rk .and. lensq > tiny(0.0_rk)) then
+                ! vector is inside unit sphere
                 vector = p / sqrt(lensq)
                 return
             end if

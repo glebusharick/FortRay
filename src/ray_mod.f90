@@ -7,10 +7,10 @@ module ray_mod
     public :: ray_t, ray
 
     type :: ray_t
-        ! R = O + D * t, where R - ray vector, O - ray origin, D - ray direction, t - time
+        ! R = O + D * t, where R - ray vector, O - ray origin, D - ray direction, t - parameter
         private
-        type(vec3_t) :: orig    ! ray origin
-        type(vec3_t) :: dir     ! ray direction
+        type(vec3_t) :: orig
+        type(vec3_t) :: dir
     contains
         private
         procedure, public :: origin
@@ -51,7 +51,7 @@ contains
 
     pure function at(self, t) result(res)
         class(ray_t), intent(in) :: self
-        real(rk), intent(in) :: t
+        real(rk),     intent(in) :: t
         type(vec3_t) :: res
 
         res = self%orig + (t * self%dir)

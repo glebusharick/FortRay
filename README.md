@@ -72,4 +72,4 @@ end do
 
 * Final scene rendering (1200x675, SPP 10, max depth 50, serial) took 52-54 s on my machine (i9-10900K), which is ca. 1.6x slower than the reference C++ implementation from the book (both compiled with `-O3 -march=native -ffast-math` flags). This is probably due to the overhead of polymorphic `hit` calls. Rendering of the final scene with SPP 500 took 5 min on 20 threads.
 
-![Book 1 cover](images/21_book_cover_1_schlick_w1200_spp500_d50.png)
+![Book 1 cover](images/22_book_cover_1_fresnel_w1200_spp500_d50.png)

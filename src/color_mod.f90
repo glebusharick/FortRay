@@ -1,6 +1,6 @@
 module color_mod
-    use :: utils_mod, only: rk
-    use :: vec3_mod, only: color_t => vec3_t
+    use :: utils_mod,    only: rk
+    use :: vec3_mod,     only: color_t => vec3_t
     use :: interval_mod, only: interval_t
     implicit none
     private
@@ -11,8 +11,8 @@ module color_mod
 
 contains
 
-    ! converts color value from linear space to gamma one
     function linear_to_gamma(linear_component)
+        ! converts color value from linear space to gamma one
         real(rk), intent(in) :: linear_component
         real(rk) :: linear_to_gamma
 
@@ -35,7 +35,6 @@ contains
         ig = int(256 * linear_to_gamma(intensity%clamp(pxl_color%y())))
         ib = int(256 * linear_to_gamma(intensity%clamp(pxl_color%z())))
 
-        ! write out pixel color
         write(unit, '(i3,1x,i3,1x,i3)') ir, ig, ib
     end subroutine
 end module

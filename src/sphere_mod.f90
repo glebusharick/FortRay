@@ -7,7 +7,7 @@ module sphere_mod
     use :: material_mod, only: hit_record_t, material_t
     implicit none
     private
-    
+
     public :: sphere_t, sphere
 
     type, extends(hittable_t) :: sphere_t
@@ -39,14 +39,14 @@ contains
 
 
     function hit_sphere(self, r, t_range, rec) result(is_hit)
-        class(sphere_t), target, intent(in)  :: self
-        type(ray_t),        intent(in)  :: r
-        type(interval_t),   intent(in)  :: t_range
-        type(hit_record_t), intent(inout) :: rec
+        class(sphere_t), target, intent(in)    :: self
+        type(ray_t),             intent(in)    :: r
+        type(interval_t),        intent(in)    :: t_range
+        type(hit_record_t),      intent(inout) :: rec
         logical :: is_hit
 
         type(vec3_t) :: co, dir, outward_normal
-        real(rk)   :: a, h, c, discriminant, sqrtd, root
+        real(rk)     :: a, h, c, discriminant, sqrtd, root
 
         ! to find t solve quadratic equation:
         ! (x - xc)**2 + (y - yc)**2 + (z - zc)**2 == r**2
@@ -57,14 +57,13 @@ contains
         ! a * t**2 + b * t + c == 0, where
         ! a = D**2, b = 2 * D * (O - C), c = (O - C)**2 - r**2
         ! b is even (h = b / 2), so simplified formula can be used
-        ! ray intersects sphere if discriminant is non-negative
-        co = r%origin() - self%center ! (O - C)
-        dir = r%direction()           ! D
+        co  = r%origin() - self%center    ! (O - C)
+        dir = r%direction()               ! D
 
         a = dir%length_squared()
         h = dot(dir, co)
         c = co%length_squared() - self%radius**2
-        
+
         discriminant = h**2 - a * c
 
         if (discriminant < 0.0_rk) then
@@ -81,9 +80,8 @@ contains
                     return
                 end if
             end if
-            ! intersection point found
             is_hit = .true.
-            ! record intersection parameters
+            ! save hit parameters
             rec%t = root
             rec%p = r%at(root)
             outward_normal = (rec%p - self%center) / self%radius

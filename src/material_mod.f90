@@ -1,8 +1,8 @@
 module material_mod
     use :: utils_mod, only: rk, random_double
-    use :: vec3_mod, only: vec3_t, vec3, dot, reflect, refract, random_unit_vector, unit_vector
-    use :: vec3_mod, only: operator(-), operator(+), operator(*)
-    use :: ray_mod, only: ray_t, ray
+    use :: vec3_mod,  only: dot, reflect, refract, random_unit_vector, unit_vector
+    use :: vec3_mod,  only: vec3_t, vec3, operator(-), operator(+), operator(*)
+    use :: ray_mod,   only: ray_t, ray
     implicit none
     private
 
@@ -15,10 +15,9 @@ module material_mod
     type, abstract :: material_t
     contains
         private
-        procedure(scatter_interface), public, deferred :: scatter
+        procedure(scatter_interface), deferred, public :: scatter
     end type
 
-    ! all fields of this type are public
     type :: hit_record_t
         type(vec3_t) :: p    ! hit point
         real(rk)     :: t    ! ray parameter at hit
@@ -32,12 +31,11 @@ module material_mod
     abstract interface
         function scatter_interface(self, r_in, rec, attenuation, scattered) result(is_scattered)
             import :: rk, material_t, ray_t, hit_record_t, vec3_t
-            class(material_t), intent(in) :: self
-            ! incident ray
-            type(ray_t), intent(in) :: r_in
-            type(hit_record_t), intent(in) :: rec
-            type(vec3_t), intent(out) :: attenuation
-            type(ray_t), intent(out) :: scattered
+            class(material_t),  intent(in)  :: self
+            type(ray_t),        intent(in)  :: r_in
+            type(hit_record_t), intent(in)  :: rec
+            type(vec3_t),       intent(out) :: attenuation
+            type(ray_t),        intent(out) :: scattered
             logical :: is_scattered
         end function
     end interface
@@ -83,9 +81,8 @@ contains
 
     pure subroutine set_face_normal(self, r, outward_normal)
         class(hit_record_t), intent(inout) :: self
-        type(ray_t),  intent(in) :: r
-        !! parameter outward_normal is assumed to have unit length
-        type(vec3_t), intent(in) :: outward_normal
+        type(ray_t),         intent(in)    :: r
+        type(vec3_t),        intent(in)    :: outward_normal    ! must be of unit length
 
         ! surface normal points always against the ray (angle > 90°)
         self%front_face = dot(r%direction(), outward_normal) < 0.0_rk
@@ -108,12 +105,12 @@ contains
 
 
     function scatter_lambertian(self, r_in, rec, attenuation, scattered) result(is_scattered)
-        class(lambertian_t), intent(in) :: self
-        type(ray_t), intent(in) :: r_in
-        type(hit_record_t), intent(in) :: rec
-        type(vec3_t), intent(out) :: attenuation
-        type(ray_t), intent(out) :: scattered
-        logical :: is_scattered
+        class(lambertian_t), intent(in)  :: self
+        type(ray_t),         intent(in)  :: r_in
+        type(hit_record_t),  intent(in)  :: rec
+        type(vec3_t),        intent(out) :: attenuation
+        type(ray_t),         intent(out) :: scattered
+        logical      :: is_scattered
         type(vec3_t) :: scatter_direction
 
         ! to avoid warning about dummy argument
@@ -142,15 +139,15 @@ contains
 
 
     function scatter_metal(self, r_in, rec, attenuation, scattered) result(is_scattered)
-        class(metal_t), intent(in) :: self
-        type(ray_t), intent(in) :: r_in
-        type(hit_record_t), intent(in) :: rec
-        type(vec3_t), intent(out) :: attenuation
-        type(ray_t), intent(out) :: scattered
-        logical :: is_scattered
+        class(metal_t),     intent(in)  :: self
+        type(ray_t),        intent(in)  :: r_in
+        type(hit_record_t), intent(in)  :: rec
+        type(vec3_t),       intent(out) :: attenuation
+        type(ray_t),        intent(out) :: scattered
+        logical      :: is_scattered
         type(vec3_t) :: reflected
 
-        ! metal surface reflects like mirror
+        ! metal/mirror reflection
         reflected = reflect(r_in%direction(), rec%normal)
         ! apply fuzziness
         reflected = unit_vector(reflected) + (self%fuzz * random_unit_vector())
@@ -171,15 +168,15 @@ contains
 
 
     function scatter_dielectric(self, r_in, rec, attenuation, scattered) result(is_scattered)
-        class(dielectric_t), intent(in) :: self
-        type(ray_t), intent(in) :: r_in
-        type(hit_record_t), intent(in) :: rec
-        type(vec3_t), intent(out) :: attenuation
-        type(ray_t), intent(out) :: scattered
-        logical :: is_scattered
+        class(dielectric_t), intent(in)  :: self
+        type(ray_t),         intent(in)  :: r_in
+        type(hit_record_t),  intent(in)  :: rec
+        type(vec3_t),        intent(out) :: attenuation
+        type(ray_t),         intent(out) :: scattered
+        logical      :: is_scattered
         type(vec3_t) :: unit_direction, direction
-        real(rk) :: refr_ind, sin_theta, cos_theta, reflect_lvl, reflectance
-        logical :: cannot_refract
+        real(rk)     :: refr_ind, sin_theta, cos_theta, reflect_lvl, reflectance
+        logical      :: cannot_refract
 
         attenuation = vec3(1.0_rk, 1.0_rk, 1.0_rk)    ! colorless non-absorbing material, like glass
         refr_ind = merge(1.0_rk/self%refraction_index, self%refraction_index, rec%front_face)
@@ -225,7 +222,7 @@ contains
         real(rk), intent(in) :: cos_i, refr_ind
         real(rk) :: reff, sin2_t, cos_t, rs, rp
 
-        sin2_t = refr_ind*refr_ind * (1.0_rk - cos_i*cos_i)    ! Snell's law: sin_t = n * sin_i
+        sin2_t = refr_ind*refr_ind * (1.0_rk - cos_i*cos_i)    ! Snell's law
         if (sin2_t >= 1.0_rk) then
             ! total internal reflection, cos_t not defined
             reff = 1.0_rk

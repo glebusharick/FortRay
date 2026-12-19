@@ -23,11 +23,11 @@ contains
 
 
     function random_double(dmin, dmax)
+        ! if either argument is missing, defaults to [0, 1)
         real(rk), intent(in), optional :: dmin, dmax
         real(rk) :: random_double
 
         call random_number(random_double)    ! [0, 1)
-        ! if only one of the arguments present stick to [0, 1)
         if (present(dmin) .and. present(dmax)) then
             random_double = dmin + (dmax - dmin) * random_double
         end if
