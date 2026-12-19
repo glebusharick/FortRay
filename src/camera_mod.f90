@@ -134,6 +134,7 @@ contains
         type(vec3_t) :: offset
         type(vec3_t) :: pixel_sample, ray_origin
         type(vec3_t) :: ray_direction
+        real(rk)     :: ray_time
 
         offset = sample_square()
         pixel_sample = self%pixel00_loc &
@@ -145,7 +146,8 @@ contains
             ray_origin = self%defocus_disk_sample()
         end if
         ray_direction = pixel_sample - ray_origin
-        r = ray(ray_origin, ray_direction)
+        ray_time = random_double()
+        r = ray(ray_origin, ray_direction, ray_time)
     end function
 
 

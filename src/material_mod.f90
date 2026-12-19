@@ -10,7 +10,7 @@ module material_mod
     public :: lambertian_t, lambertian, metal_t, metal, dielectric_t, dielectric
 
     ! parameter to switch between Schlick and Fresnel reflectance
-    logical, parameter :: use_schlick = .true.
+    logical, parameter :: use_schlick = .false.
 
     type, abstract :: material_t
     contains
@@ -122,7 +122,7 @@ contains
         ! check for degeneracy of scatter direction
         if (scatter_direction%near_zero()) scatter_direction = rec%normal
 
-        scattered = ray(rec%p, scatter_direction)
+        scattered = ray(rec%p, scatter_direction, r_in%time())
         attenuation = self%albedo
         is_scattered = .true.
     end function
@@ -152,7 +152,7 @@ contains
         ! apply fuzziness
         reflected = unit_vector(reflected) + (self%fuzz * random_unit_vector())
 
-        scattered = ray(rec%p, reflected)
+        scattered = ray(rec%p, reflected, r_in%time())
         attenuation = self%albedo
         ! scatter only if above the surface
         is_scattered = dot(reflected, rec%normal) > 0
@@ -201,7 +201,7 @@ contains
             direction = refract(unit_direction, rec%normal, refr_ind)
         end if
 
-        scattered = ray(rec%p, direction)
+        scattered = ray(rec%p, direction, r_in%time())
         is_scattered = .true.
     end function
 

@@ -3,7 +3,7 @@
 A ray tracer (aka Monte Carlo path tracer) implemented in modern Fortran, following Peter Shirley's ***Ray Tracing*** book series:
 
 * [In One Weekend](https://raytracing.github.io/books/RayTracingInOneWeekend.html)
-* [The Next Week](https://raytracing.github.io/books/RayTracingTheNextWeek.html)
+* [The Next Week](https://raytracing.github.io/books/RayTracingTheNextWeek.html) (WIP)
 * [The Rest of Your Life](https://raytracing.github.io/books/RayTracingTheRestOfYourLife.html)
 
 ## Build and run
